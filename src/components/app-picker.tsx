@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/habits-blocker/src/HabitsBlocker.types';
@@ -37,11 +37,14 @@ export function AppPicker({
   const setMode = (mode: Selection['mode']) => {
     if (mode !== value.mode) onChange({ mode, packages: [] });
   };
-  const toggle = (pkg: string) =>
+  const toggle = (pkg: string) => {
+    // Otherwise the keyboard hides the Done button after a search.
+    Keyboard.dismiss();
     onChange({
       ...value,
       packages: picked.has(pkg) ? value.packages.filter((p) => p !== pkg) : [...value.packages, pkg],
     });
+  };
 
   return (
     <View style={styles.fill}>
