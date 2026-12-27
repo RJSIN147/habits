@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from '../../modules/habits-blocker/src/HabitsBlocker.types';
@@ -14,13 +14,13 @@ export function AppPicker({
   value,
   onChange,
   onDone,
-  onlyChoose,
+  hint,
 }: {
   value: Selection;
   onChange: (next: Selection) => void;
   onDone: () => void;
-  /** Hides the pause options, for screens that just need a list of apps. */
-  onlyChoose?: boolean;
+  /** Replaces the pause options, for screens that just need a list of apps. */
+  hint?: string;
 }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -49,12 +49,12 @@ export function AppPicker({
   return (
     <View style={styles.fill}>
       <View style={styles.top}>
-        {!onlyChoose && <View style={styles.modes}>
+        {!hint && <View style={styles.modes}>
           <Chip label="Only some apps" selected={value.mode === 'chosen'} onPress={() => setMode('chosen')} />
           <Chip label="Everything except" selected={value.mode === 'allExcept'} onPress={() => setMode('allExcept')} />
         </View>}
         <Text kind="small" muted>
-          {onlyChoose ? 'Tick the apps you want to limit.' : value.mode === 'chosen' ? 'Tick the apps you want to pause.' : 'Tick the apps that should stay open. Everything else is paused.'}
+          {hint ?? (value.mode === 'chosen' ? 'Tick the apps you want to pause.' : 'Tick the apps that should stay open. Everything else is paused.')}
         </Text>
         <View style={styles.searchRow}>
           <TextInput
@@ -103,6 +103,19 @@ export function AppPicker({
         <Button label={picked.size > 0 ? `Done, ${picked.size} chosen` : 'Done'} onPress={onDone} />
       </View>
     </View>
+  );
+}
+
+/** The picker as a full page over a form. */
+export function AppPickerModal({ visible, ...picker }: { visible: boolean } & Parameters<typeof AppPicker>[0]) {
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={picker.onDone}>
+      <View style={[styles.fill, { backgroundColor: theme.background, paddingTop: insets.top + Space.md }]}>
+        <AppPicker {...picker} />
+      </View>
+    </Modal>
   );
 }
 

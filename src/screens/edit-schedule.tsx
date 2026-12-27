@@ -1,12 +1,12 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import type { Schedule } from '../../modules/habits-blocker/src/HabitsBlocker.types';
 import { blocker, getBlockerState } from '../../modules/habits-blocker/src/HabitsBlockerModule';
-import { AppPicker } from '@/components/app-picker';
+import { AppPickerModal } from '@/components/app-picker';
+import { BreakPicker } from '@/components/break-picker';
 import { Button, Card, Chip, Row, Text } from '@/components/ui';
 import { Radius, Space } from '@/constants/theme';
 import { useEarnsXp } from '@/hooks/use-blocker';
@@ -34,12 +34,12 @@ const blank = (): Draft => ({
   startMinute: 9 * 60,
   endMinute: 17 * 60,
   enabled: true,
+  breakMinutes: 0,
 });
 
 export function EditSchedule() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<Draft>(
     () => getBlockerState().schedules.find((s) => s.id === id) ?? blank()
   );
@@ -57,6 +57,7 @@ export function EditSchedule() {
     });
 
   const count = draft.packages.length;
+  const length = (draft.endMinute - draft.startMinute + 1440) % 1440;
   const problem =
     draft.days.length === 0 ? 'Choose at least one day.'
     : draft.startMinute === draft.endMinute ? 'Start and end need to be different times.'
@@ -120,16 +121,18 @@ export function EditSchedule() {
           detail="You can't end it early. Earns 1.5x XP."
           right={<Switch accessibilityLabel="Locked" value={draft.beast} onValueChange={(beast) => set({ beast })} />}
         />
+        <BreakPicker sessionMinutes={length} value={draft.breakMinutes} onChange={(breakMinutes) => set({ breakMinutes })} />
       </Card>
       {problem ? <Text muted>{problem}</Text> : earnsXp === false && <Text kind="small" muted>{NO_XP}</Text>}
       <Button label="Save schedule" disabled={problem !== null} onPress={save} />
       {draft.id && <Button kind="danger" label="Delete schedule" onPress={remove} />}
 
-      <Modal visible={picking} animationType="slide" onRequestClose={() => setPicking(false)}>
-        <View style={[styles.modal, { backgroundColor: theme.background, paddingTop: insets.top + Space.md }]}>
-          <AppPicker value={{ mode: draft.mode, packages: draft.packages }} onChange={set} onDone={() => setPicking(false)} />
-        </View>
-      </Modal>
+      <AppPickerModal
+        visible={picking}
+        value={{ mode: draft.mode, packages: draft.packages }}
+        onChange={set}
+        onDone={() => setPicking(false)}
+      />
     </ScrollView>
   );
 }
@@ -140,5 +143,4 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   time: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   link: { fontWeight: '600', textDecorationLine: 'underline' },
-  modal: { flex: 1 },
 });

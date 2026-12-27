@@ -6,11 +6,16 @@ import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { Button, Card, Row, TabPage, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
-import { useBlocker } from '@/hooks/use-blocker';
-import { clock, dayList } from '@/utils/format';
+import { useBlocker, useTodayUsage } from '@/hooks/use-blocker';
+import { clock, dayList, duration } from '@/utils/format';
 
 export function Plan() {
-  const { schedules, limits, refresh } = useBlocker();
+  const { schedules, limits, permissions, refresh } = useBlocker();
+  const usage = useTodayUsage(permissions.usage && limits.some((l) => l.dailyMinutes > 0));
+  const timeLeft = (l: (typeof limits)[number]) => {
+    const used = usage?.find((u) => u.packageName === l.packageName)?.ms ?? 0;
+    return duration(Math.max(0, l.dailyMinutes * 60_000 - used));
+  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => refresh(), []));
   return (
@@ -41,7 +46,7 @@ export function Plan() {
 
       <Text kind="heading" style={styles.section}>App limits</Text>
       {limits.length === 0 && (
-        <Text muted>Decide how many times a day you want to open an app. Habits asks before each one.</Text>
+        <Text muted>Decide how often you open an app, or how long you spend in it each day.</Text>
       )}
       {limits.length > 0 && (
         <Card>
@@ -54,10 +59,14 @@ export function Plan() {
               <Image source={l.icon} style={styles.icon} />
               <View style={styles.fill}>
                 <Text style={styles.name} numberOfLines={1}>{l.label}</Text>
-                <Text kind="small" muted>{`${l.opensPerDay} ${l.opensPerDay === 1 ? 'open' : 'opens'} a day, ${l.minutesPerOpen} min each`}</Text>
+                <Text kind="small" muted>
+                  {l.dailyMinutes > 0
+                    ? `${duration(l.dailyMinutes * 60_000)} a day`
+                    : `${l.opensPerDay} ${l.opensPerDay === 1 ? 'open' : 'opens'} a day, ${l.minutesPerOpen} min each`}
+                </Text>
               </View>
               <Text kind="small" muted>
-                {l.brokenToday ? 'Limit broken' : `${Math.max(0, l.opensPerDay - l.opensToday)} left`}
+                {l.brokenToday ? 'Limit broken' : l.dailyMinutes > 0 ? `${timeLeft(l)} left` : `${Math.max(0, l.opensPerDay - l.opensToday)} left`}
               </Text>
             </Pressable>
           ))}
