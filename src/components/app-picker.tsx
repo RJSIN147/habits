@@ -27,6 +27,7 @@ export function AppPicker({
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
   useEffect(() => {
     blocker.getInstalledApps().then(setApps, () => setFailed(true));
   }, []);
@@ -38,7 +39,6 @@ export function AppPicker({
     if (mode !== value.mode) onChange({ mode, packages: [] });
   };
   const toggle = (pkg: string) => {
-    // Otherwise the keyboard hides the Done button after a search.
     Keyboard.dismiss();
     onChange({
       ...value,
@@ -56,14 +56,20 @@ export function AppPicker({
         <Text kind="small" muted>
           {onlyChoose ? 'Tick the apps you want to limit.' : value.mode === 'chosen' ? 'Tick the apps you want to pause.' : 'Tick the apps that should stay open. Everything else is paused.'}
         </Text>
-        <TextInput
-          accessibilityLabel="Search apps"
-          placeholder="Search apps"
-          placeholderTextColor={theme.textMuted}
-          value={query}
-          onChangeText={setQuery}
-          style={[styles.search, { backgroundColor: theme.surface, color: theme.text }]}
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            accessibilityLabel="Search apps"
+            placeholder="Search apps"
+            placeholderTextColor={theme.textMuted}
+            value={query}
+            onChangeText={setQuery}
+            onFocus={() => setSearching(true)}
+            onBlur={() => setSearching(false)}
+            style={[styles.search, { backgroundColor: theme.surface, color: theme.text }]}
+          />
+          {/* The keyboard covers the button at the bottom. */}
+          {searching && <Button label="Done" onPress={onDone} />}
+        </View>
       </View>
       <FlatList
         data={shown}
@@ -104,7 +110,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   top: { paddingHorizontal: Space.md, gap: Space.md, paddingBottom: Space.sm },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  search: { minHeight: 52, borderRadius: Radius.md, paddingHorizontal: Space.md, fontSize: 16 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  search: { flex: 1, minHeight: 52, borderRadius: Radius.md, paddingHorizontal: Space.md, fontSize: 16 },
   list: { padding: Space.sm },
   done: { paddingHorizontal: Space.md, paddingTop: Space.sm },
   app: { flexDirection: 'row', alignItems: 'center', gap: Space.md, padding: Space.sm, minHeight: 60, borderRadius: Radius.md },
