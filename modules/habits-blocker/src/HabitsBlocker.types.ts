@@ -17,6 +17,8 @@ export type Session = Omit<SessionOptions, 'minutes'> & {
   scheduleId?: string;
   /** Missing on sessions from before this rule, which keep their XP. */
   earnsXp?: boolean;
+  /** Who was signed in when it started. Null means nobody. */
+  account?: string | null;
 };
 
 export type ActiveSession = Session & { remainingMs: number };
@@ -36,6 +38,8 @@ export type BlockerState = {
   active: ActiveSession | null;
   schedules: Schedule[];
   limits: AppLimit[];
+  /** The signed-in account, as the engine knows it. Correct offline too. */
+  account: string | null;
   /** 0 means no goal. */
   goalMinutes: number;
   /** 0 means reminders are off. */

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch } from 'react-native';
 
+import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { Button, Card, Field, Row, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { useAccount, type Profile } from '@/hooks/use-account';
@@ -14,7 +15,7 @@ export function AccountScreen() {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       {account.status === 'ready' ? (
-        <Manage key={account.profile.username} profile={account.profile} email={account.email} reload={reload} />
+        <Manage key={account.profile.username} userId={account.userId} profile={account.profile} email={account.email} reload={reload} />
       ) : (
         <Text muted>{account.status === 'error' ? account.message : account.status === 'loading' ? 'Loading…' : 'You are signed out.'}</Text>
       )}
@@ -22,7 +23,7 @@ export function AccountScreen() {
   );
 }
 
-function Manage({ profile, email, reload }: { profile: Profile; email?: string; reload: () => void }) {
+function Manage({ userId, profile, email, reload }: { userId: string; profile: Profile; email?: string; reload: () => void }) {
   const [name, setName] = useState(profile.username);
   const signOut = async () => {
     // Only this phone. It works offline too.
@@ -31,9 +32,9 @@ function Manage({ profile, email, reload }: { profile: Profile; email?: string; 
     else router.back();
   };
   const remove = () =>
-    Alert.alert('Delete your account?', 'This removes your username, groups and leaderboard XP for good. Your history on this phone stays.', [
+    Alert.alert('Delete your account?', 'This removes your username, groups, sessions and XP for good. Screen time, your goal and your limits stay on this phone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete account', style: 'destructive', onPress: () => call('delete_account').then(signOut, failed) },
+      { text: 'Delete account', style: 'destructive', onPress: () => call('delete_account').then(() => blocker.deleteSessions(userId)).then(signOut).catch(failed) },
     ]);
   return (
     <>

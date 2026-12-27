@@ -26,7 +26,9 @@ data class Session(
   val startedElapsed: Long,
   val bootCount: Int,
   val scheduleId: String? = null,
-  val earnsXp: Boolean = false
+  val earnsXp: Boolean = false,
+  /** Who was signed in when it started, or null. Later sign-ins never change it. */
+  val account: String? = null
 ) {
   fun remaining(wallNow: Long, elapsedNow: Long, currentBoot: Int): Long {
     val left = if (currentBoot == bootCount && elapsedNow >= startedElapsed) {

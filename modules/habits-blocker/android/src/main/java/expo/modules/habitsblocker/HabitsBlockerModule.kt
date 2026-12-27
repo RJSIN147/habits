@@ -61,6 +61,7 @@ class HabitsBlockerModule : Module() {
             .put("opensPerDay", it.opensPerDay).put("minutesPerOpen", it.minutesPerOpen)
             .put("opensToday", day.opens).put("brokenToday", day.broken)
         }))
+        .put("account", store.account ?: org.json.JSONObject.NULL)
         .put("goalMinutes", store.goalMinutes)
         .put("nudgeMinutes", store.nudgeMinutes)
         .put("lastError", store.lastError ?: org.json.JSONObject.NULL)
@@ -76,6 +77,9 @@ class HabitsBlockerModule : Module() {
       )
       Unit
     }
+    AsyncFunction("setAccount") { id: String? -> SessionManager.setAccount(context, id) }
+    AsyncFunction("deleteSessions") { account: String -> SessionManager.deleteSessions(context, account) }
+
     AsyncFunction("earnsXp") { mode: String, packages: List<String> ->
       SessionManager.earnsXp(context, BlockMode.from(mode), packages.toSet())
     }

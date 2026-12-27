@@ -31,7 +31,8 @@ object SessionManager {
     val now = System.currentTimeMillis()
     val s = Session(
       UUID.randomUUID().toString(), name, mode, packages, beast,
-      now, now + durationMs, SystemClock.elapsedRealtime(), bootCount(c), scheduleId
+      now, now + durationMs, SystemClock.elapsedRealtime(), bootCount(c), scheduleId,
+      account = store.account
     )
     store.active = s
     syncService(c)
@@ -41,6 +42,22 @@ object SessionManager {
     store.active = scored
     onChange?.invoke()
     return scored
+  }
+
+  /** Remembers who is signed in, so sessions started by a schedule are credited too. */
+  @Synchronized
+  fun setAccount(c: Context, id: String?) {
+    val store = Store(c)
+    val changed = store.account != id
+    store.account = id
+    val claimed = id != null && store.claimHistory(id)
+    if (changed || claimed) onChange?.invoke()
+  }
+
+  @Synchronized
+  fun deleteSessions(c: Context, account: String) {
+    Store(c).deleteHistory(account)
+    onChange?.invoke()
   }
 
   fun earnsXp(c: Context, mode: BlockMode, packages: Set<String>): Boolean {

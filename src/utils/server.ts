@@ -3,7 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { SERVER_KEY, SERVER_URL } from '@/constants/server';
-import { pendingSessions } from '@/utils/sync';
+import { pendingSessions, sessionsOf } from '@/utils/sync';
 
 export const SIGN_IN_LINK = 'habits://sign-in';
 
@@ -49,7 +49,7 @@ export function syncSessions(user: string): Promise<void> {
 async function send(user: string) {
   const saved = Storage.getItemSync(settledKey(user));
   const settled = new Set<string>(saved ? JSON.parse(saved) : []);
-  const items = pendingSessions(getSessionHistory(), settled, Date.now());
+  const items = pendingSessions(sessionsOf(getSessionHistory(), user), settled, Date.now());
   if (items.length === 0) return;
   const done = await call<string[]>('submit_sessions', { items });
   Storage.setItemSync(settledKey(user), JSON.stringify([...settled, ...done].slice(-500)));

@@ -12,6 +12,11 @@ class Store(context: Context) {
     get() = prefs.getString("active", null)?.let { runCatching { sessionFrom(JSONObject(it)) }.getOrNull() }
     set(value) = write("active", value?.let { toJson(it).toString() })
 
+  /** The signed-in account's id, or null. */
+  var account: String?
+    get() = prefs.getString("account", null)
+    set(value) = write("account", value)
+
   var schedules: List<Schedule>
     get() = array("schedules").mapNotNull { runCatching { scheduleFrom(it) }.getOrNull() }
     set(value) = write("schedules", JSONArray(value.map { toJson(it) }).toString())
@@ -67,6 +72,18 @@ class Store(context: Context) {
 
   fun history(): List<JSONObject> = array("history")
 
+  /** Sessions saved before accounts were recorded go to the first account seen. */
+  fun claimHistory(account: String): Boolean {
+    val all = history()
+    val unowned = all.filter { !it.has("account") }
+    unowned.forEach { it.put("account", account) }
+    if (unowned.isNotEmpty()) write("history", JSONArray(all).toString())
+    return unowned.isNotEmpty()
+  }
+
+  fun deleteHistory(account: String) =
+    write("history", JSONArray(history().filterNot { !it.isNull("account") && it.getString("account") == account }).toString())
+
   fun addHistory(s: Session, endedAt: Long, completed: Boolean, focusedMs: Long) {
     val entry = toJson(s)
       .put("endedAt", endedAt)
@@ -99,6 +116,8 @@ class Store(context: Context) {
       .put("startedAt", s.startedAt).put("endsAt", s.endsAt)
       .put("startedElapsed", s.startedElapsed).put("bootCount", s.bootCount)
       .put("scheduleId", s.scheduleId).put("earnsXp", s.earnsXp)
+      // Written even when signed out, to tell those sessions from older ones.
+      .put("account", s.account ?: JSONObject.NULL)
 
     fun toJson(s: Schedule): JSONObject = JSONObject()
       .put("id", s.id).put("name", s.name).put("mode", s.mode.key)
@@ -115,7 +134,8 @@ class Store(context: Context) {
       o.getLong("startedAt"), o.getLong("endsAt"), o.getLong("startedElapsed"), o.getInt("bootCount"),
       if (o.has("scheduleId")) o.getString("scheduleId") else null,
       // Sessions begun before this rule existed keep their XP.
-      o.optBoolean("earnsXp", true)
+      o.optBoolean("earnsXp", true),
+      if (o.isNull("account")) null else o.getString("account")
     )
 
     private fun scheduleFrom(o: JSONObject) = Schedule(

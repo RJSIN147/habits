@@ -49,6 +49,15 @@ export function useAccount(): { account: Account; reload: () => void } {
 /** Mounted once at the root: keeps the sign-in fresh and sends finished sessions. */
 export function useServerSync() {
   useEffect(() => {
+    const { data } = server.auth.onAuthStateChange((event, session) => {
+      // An offline start can report no session, so only a real sign-out clears the account.
+      if (session) blocker.setAccount(session.user.id).catch(() => {});
+      else if (event === 'SIGNED_OUT') blocker.setAccount(null).catch(() => {});
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     const sync = async () => {
       const { data } = await server.auth.getSession();
       // Offline, or no username yet. Unsent sessions stay queued for next time.

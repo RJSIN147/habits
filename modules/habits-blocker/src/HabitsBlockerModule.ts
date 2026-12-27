@@ -21,6 +21,9 @@ declare class HabitsBlockerModule extends NativeModule<Events> {
   getHistory(): string;
   startSession(options: SessionOptions): Promise<void>;
   endSession(): Promise<void>;
+  setAccount(id: string | null): Promise<void>;
+  /** Removes a deleted account's sessions from this phone. */
+  deleteSessions(account: string): Promise<void>;
   /** Whether pausing these apps would earn XP: one of them must have an hour of use in the past week. */
   earnsXp(mode: BlockMode, packages: string[]): Promise<boolean>;
   saveSchedule(schedule: Omit<Schedule, 'id'> & { id?: string }): Promise<string>;

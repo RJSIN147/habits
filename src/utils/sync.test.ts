@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pendingSessions } from './sync.ts';
+import { pendingSessions, sessionsOf } from './sync.ts';
 
 const now = 1_800_000_000_000;
 const session = (id: string, extra = {}) => ({
@@ -17,6 +17,12 @@ test('only recent, finished, unsent sessions that earn XP are uploaded', () => {
     session('old', { startedAt: now - 8 * 86_400_000 }),
   ];
   assert.deepEqual(pendingSessions(list, new Set(['sent']), now).map((s) => s.id), ['new']);
+});
+
+test('each account sees only its own sessions, and signed-out ones stay separate', () => {
+  const list = [session('mine', { account: 'me' }), session('theirs', { account: 'them' }), session('nobody', { account: null })];
+  const ids = (account: string | null) => sessionsOf(list, account).map((s) => s.id);
+  assert.deepEqual([ids('me'), ids('them'), ids(null), ids('new')], [['mine'], ['theirs'], ['nobody'], []]);
 });
 
 test('uploads never include which apps were paused', () => {

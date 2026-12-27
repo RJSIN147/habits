@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import type { AppUsage, DayRecord } from '../../modules/habits-blocker/src/HabitsBlocker.types';
+import type { AppUsage, DayRecord, FinishedSession } from '../../modules/habits-blocker/src/HabitsBlocker.types';
 import { blocker, getBlockerState, getDays, getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { computeProgress } from '@/utils/progress';
+import { sessionsOf } from '@/utils/sync';
 import { getSelection, subscribeSelection, type Selection } from '@/utils/selection';
 
 const read = () => ({
@@ -75,14 +76,22 @@ export function useTodayUsage(enabled: boolean): AppUsage[] | null {
   return enabled ? usage : null;
 }
 
-/** Finished days and everything earned from them. Null while loading. */
+/** The phone's finished days, with the signed-in account's sessions and XP. Null while loading. */
 export function useProgress() {
-  const [data, setData] = useState<{ days: DayRecord[]; progress: ReturnType<typeof computeProgress> } | null>(null);
+  const [data, setData] = useState<{
+    days: DayRecord[];
+    sessions: FinishedSession[];
+    progress: ReturnType<typeof computeProgress>;
+  } | null>(null);
   useEffect(() => {
     let live = true;
     const load = () =>
       getDays().then(
-        (days) => live && setData({ days, progress: computeProgress(getSessionHistory(), days, Date.now()) }),
+        (days) => {
+          if (!live) return;
+          const sessions = sessionsOf(getSessionHistory(), getBlockerState().account);
+          setData({ days, sessions, progress: computeProgress(sessions, days, Date.now()) });
+        },
         () => {}
       );
     load();

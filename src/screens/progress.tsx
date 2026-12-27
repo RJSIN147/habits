@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import { getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { Card, Meter, Row, TabPage, Text } from '@/components/ui';
 import { WeekChart, type DayBar } from '@/components/week-chart';
 import { Space } from '@/constants/theme';
@@ -9,12 +8,12 @@ import { duration } from '@/utils/format';
 import { dateKey, RULES } from '@/utils/progress';
 
 export function ProgressScreen() {
-  const { permissions, goalMinutes } = useBlocker();
+  const { permissions, goalMinutes, account } = useBlocker();
   const data = useProgress();
   const usage = useTodayUsage(permissions.usage);
   if (!data) return <TabPage title="Progress"><Text muted>Adding up your days…</Text></TabPage>;
 
-  const { days, progress } = data;
+  const { days, sessions, progress } = data;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const today = new Date();
   const week: DayBar[] = Array.from({ length: 7 }, (_, i) => {
@@ -30,7 +29,7 @@ export function ProgressScreen() {
     };
   });
   const yesterday = byDate.get(week[5].key);
-  const recent = getSessionHistory().slice(-5).reverse();
+  const recent = sessions.slice(-5).reverse();
 
   return (
     <TabPage title="Progress">
@@ -43,6 +42,9 @@ export function ProgressScreen() {
         <Text kind="small" muted>
           {`${progress.xp} XP. ${RULES.xpPerLevel - progress.xpIntoLevel} more to level ${progress.level + 1}.`}
         </Text>
+        {!account && (
+          <Text kind="small" muted>You are signed out. Sessions you do now will not count toward an account later.</Text>
+        )}
         <Text kind="small" muted>
           {goalMinutes === 0
             ? 'Set a daily goal on the Focus tab to start a streak.'
