@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
-import { friendly, server, syncSessions } from '@/utils/server';
+import { friendly, server, syncGroupSession, syncSessions } from '@/utils/server';
 
 export type Profile = { username: string; on_leaderboard: boolean };
 
@@ -61,7 +61,9 @@ export function useServerSync() {
     const sync = async () => {
       const { data } = await server.auth.getSession();
       // Offline, or no username yet. Unsent sessions stay queued for next time.
-      if (data.session) await syncSessions(data.session.user.id).catch(() => {});
+      if (!data.session) return;
+      await syncGroupSession().catch(() => {});
+      await syncSessions(data.session.user.id).catch(() => {});
     };
     const onApp = (state: string) => {
       if (state === 'active') {

@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet } from 'react-native';
 
+import { GroupPlay } from '@/components/group-play';
 import { Ranking } from '@/components/ranking';
 import { Button, Card, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
@@ -55,6 +56,7 @@ export function GroupScreen() {
           onPress={() => Share.share({ message: `Join "${group.name}" in Habits. Open the Friends tab and enter this code: ${group.invite_code}` }).catch(failed)}
         />
       </Card>
+      <GroupPlay groupId={id} />
       <Card>
         <Text kind="heading">This week</Text>
         <Ranking

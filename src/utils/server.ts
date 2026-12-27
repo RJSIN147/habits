@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import Storage from 'expo-sqlite/kv-store';
 
-import { getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
+import { blocker, getBlockerState, getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { SERVER_KEY, SERVER_URL } from '@/constants/server';
 import { pendingSessions, sessionsOf } from '@/utils/sync';
 
@@ -46,7 +46,34 @@ export function syncSessions(user: string): Promise<void> {
   return syncing;
 }
 
+const restored = new Set<string>();
+
+/** Brings back sessions done on another phone, once each time the app runs. */
+async function restore(user: string) {
+  if (restored.has(user)) return;
+  const sessions = await call<unknown[]>('my_sessions');
+  await blocker.importSessions(user, JSON.stringify(sessions));
+  restored.add(user);
+}
+
+const GROUP_KEY = 'group-session';
+
+/** Remembers which group session this phone's running session belongs to. */
+export const rememberGroupSession = (id: string, leftMs: number) =>
+  Storage.setItemSync(GROUP_KEY, JSON.stringify({ id, endsAt: Date.now() + leftMs }));
+
+/** Tells the group if someone ended their session early. */
+export async function syncGroupSession() {
+  const saved = Storage.getItemSync(GROUP_KEY);
+  if (!saved || getBlockerState().active) return;
+  const { id, endsAt } = JSON.parse(saved) as { id: string; endsAt: number };
+  if (Date.now() < endsAt - 5_000) await call('leave_group_session', { target: id });
+  Storage.removeItemSync(GROUP_KEY);
+}
+
 async function send(user: string) {
+  // An older server without this function should not stop uploads.
+  await restore(user).catch(() => {});
   const saved = Storage.getItemSync(settledKey(user));
   const settled = new Set<string>(saved ? JSON.parse(saved) : []);
   const items = pendingSessions(sessionsOf(getSessionHistory(), user), settled, Date.now());

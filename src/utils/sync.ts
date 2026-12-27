@@ -7,16 +7,18 @@ export function sessionsOf<T extends Pick<FinishedSession, 'account'>>(history: 
   return history.filter((s) => (s.account ?? null) === account);
 }
 
-export type SessionUpload = { id: string; startedAt: number; endedAt: number; locked: boolean };
+export type SessionUpload = { id: string; startedAt: number; endedAt: number; locked: boolean; breakMs: number };
 
 /** Finished sessions from the last week that earn XP and that the server has not dealt with yet. */
 export function pendingSessions(
-  history: Pick<FinishedSession, 'id' | 'startedAt' | 'endedAt' | 'completed' | 'beast' | 'earnsXp'>[],
+  history: Pick<FinishedSession, 'id' | 'startedAt' | 'endedAt' | 'completed' | 'beast' | 'earnsXp' | 'focusedMs'>[],
   settled: ReadonlySet<string>,
   now: number
 ): SessionUpload[] {
   return history
     .filter((s) => s.completed && s.earnsXp !== false && s.startedAt > now - WEEK && !settled.has(s.id))
     .slice(0, 100)
-    .map((s) => ({ id: s.id, startedAt: s.startedAt, endedAt: s.endedAt, locked: s.beast }));
+    .map((s) => ({ id: s.id, startedAt: s.startedAt, endedAt: s.endedAt, locked: s.beast,
+      breakMs: Math.max(0, s.endedAt - s.startedAt - s.focusedMs),
+    }));
 }
