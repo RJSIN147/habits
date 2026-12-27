@@ -51,7 +51,9 @@ Groups and the leaderboard use [Supabase](https://supabase.com). Blocking works 
 3. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable key) in a `.env` file.
 4. In Google Cloud, create an OAuth client of type "Web application" with the redirect address `https://<your-project>.supabase.co/auth/v1/callback`. Turn on Google under Authentication > Providers in Supabase and enter the client ID and secret.
 
-The server stores usernames, groups, and session times and XP. Supabase also keeps the name, email address and picture link that Google shares at sign-in. Other people only see your username and XP. It never receives app names or screen time.
+The server stores usernames, groups, and session times and XP. Supabase also keeps the name, email address and picture link that Google shares at sign-in. Other people only see your username and XP.
+
+Sessions and XP follow the account that was signed in when the session started. Screen time, goals, streaks, limits and schedules belong to the phone. It never receives app names or screen time.
 
 ## Limits
 

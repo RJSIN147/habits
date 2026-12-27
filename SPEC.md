@@ -150,6 +150,8 @@ BePresent's point rates, reward costs and streak-reset rules are not published. 
 
 XP never decreases. The hour-of-use check runs on the phone, so app names never reach the server, and a modified app could skip it. Spendable points wait until there is something to spend them on.
 
+Sessions, XP and level belong to the account that was signed in when the session started. Sessions done while signed out are never added to an account later. Screen time, the daily goal, streaks, limits and schedules belong to the phone and do not change with the account.
+
 ## 6. Non-functional requirements
 
 - **NFR-1 Privacy:** everything works with no account. No analytics, ads or tracking SDKs.
