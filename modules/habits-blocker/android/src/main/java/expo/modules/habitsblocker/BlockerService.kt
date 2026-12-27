@@ -23,6 +23,8 @@ class BlockerService : Service() {
   private lateinit var overlay: BlockOverlay
   private var tracker = ForegroundTracker()
   private val visits = VisitTracker()
+  private val dailyUse = DailyUse()
+  private var resting = false
   private var launchers = emptySet<String>()
   private var essential = emptySet<String>()
   private var lastSeen = 0L
@@ -85,6 +87,7 @@ class BlockerService : Service() {
     running = false
     nudgeApp = null
     visits.screenOff(System.currentTimeMillis())
+    dailyUse.reset()
     handler.removeCallbacks(tick)
     overlay.hide()
   }
@@ -110,7 +113,14 @@ class BlockerService : Service() {
         lastSeen = maxOf(lastSeen, it.time)
       }
       val front = tracker.packages().filter { it !in essential }
-      val blocked = session?.let { s ->
+      val onBreak = session != null && SessionManager.breakLeft(this, session) > 0
+      if (resting && !onBreak) {
+        // Puts the notification back to its usual text when a break runs out.
+        getSystemService(NotificationManager::class.java).notify(NOTE_ID, notification(session))
+        HabitsWidget.update(this)
+      }
+      resting = onBreak
+      val blocked = session?.takeIf { !onBreak }?.let { s ->
         front.firstOrNull { BlockPolicy.isBlocked(it, s.mode, s.packages, essential) }
       }
       val timeUp = updateVisits(store, front, now)
@@ -137,13 +147,22 @@ class BlockerService : Service() {
     var timeUp: Limit? = null
     for (limit in store.limits) {
       val day = store.limitDay(today, limit.pkg)
-      when (visits.update(limit.pkg, limit.pkg in front, LimitRules.isOpen(limit, day, now), now)) {
-        LimitStep.END_OPEN -> store.saveLimitDay(today, limit.pkg, day.copy(openUntil = 0))
+      when (visits.update(limit.pkg, limit.pkg in front, isOpen(limit, day, front, now), now)) {
+        // Leaving only matters when opens are counted.
+        LimitStep.END_OPEN -> if (limit.dailyMinutes == 0) store.saveLimitDay(today, limit.pkg, day.copy(openUntil = 0))
         LimitStep.TIME_UP -> timeUp = limit
         LimitStep.NONE -> Unit
       }
     }
     return timeUp
+  }
+
+  private fun isOpen(limit: Limit, day: LimitDay, front: List<String>, now: Long): Boolean {
+    val used = if (limit.dailyMinutes == 0) 0 else
+      dailyUse.used(limit.pkg, limit.pkg in front, DayLog.key(now), now) {
+        Apps.usage(this, DayLog.startOfDay(0), now)[limit.pkg] ?: 0
+      }
+    return LimitRules.isOpen(limit, day, now, used)
   }
 
   private fun opensLeft(store: Store, limit: Limit) =
@@ -153,7 +172,7 @@ class BlockerService : Service() {
     if (front.isEmpty()) return null
     val today = DayLog.key(now)
     return store.limits.firstOrNull {
-      it.pkg in front && !LimitRules.isOpen(it, store.limitDay(today, it.pkg), now)
+      it.pkg in front && !isOpen(it, store.limitDay(today, it.pkg), front, now)
     }
   }
 
@@ -211,6 +230,7 @@ class BlockerService : Service() {
       .setContentText(
         when {
           session == null -> "Watching your limits and reminders"
+          SessionManager.breakLeft(this, session) > 0 -> "On a break. Your apps are open for now"
           session.beast -> "Locked until the timer ends"
           else -> "Your chosen apps are paused"
         }

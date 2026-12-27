@@ -21,6 +21,12 @@ declare class HabitsBlockerModule extends NativeModule<Events> {
   getHistory(): string;
   startSession(options: SessionOptions): Promise<void>;
   endSession(): Promise<void>;
+  /** Opens Android's "add to home screen" dialog. False if the home screen does not support it. */
+  addWidget(): Promise<boolean>;
+  startBreak(): Promise<void>;
+  endBreak(): Promise<void>;
+  /** Adds sessions from the server, as JSON, skipping any this phone already has. */
+  importSessions(account: string, sessions: string): Promise<void>;
   setAccount(id: string | null): Promise<void>;
   /** Removes a deleted account's sessions from this phone. */
   deleteSessions(account: string): Promise<void>;
@@ -29,8 +35,10 @@ declare class HabitsBlockerModule extends NativeModule<Events> {
   saveSchedule(schedule: Omit<Schedule, 'id'> & { id?: string }): Promise<string>;
   deleteSchedule(id: string): Promise<void>;
   setGoal(minutes: number): Promise<void>;
+  setGoalExcluded(packages: string[]): Promise<void>;
+  setReminders(on: boolean): Promise<void>;
   setNudge(minutes: number): Promise<void>;
-  saveLimits(packages: string[], opensPerDay: number, minutesPerOpen: number): Promise<void>;
+  saveLimits(packages: string[], opensPerDay: number, minutesPerOpen: number, dailyMinutes: number): Promise<void>;
   deleteLimit(packageName: string): Promise<void>;
   getDays(): Promise<string>;
   getInstalledApps(): Promise<InstalledApp[]>;

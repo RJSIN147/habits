@@ -15,6 +15,7 @@ class SessionOptions : Record {
   @Field var packages: List<String> = emptyList()
   @Field var beast: Boolean = false
   @Field var minutes: Double = 25.0
+  @Field var breakMinutes: Int = 0
 }
 
 class ScheduleOptions : Record {
@@ -27,6 +28,7 @@ class ScheduleOptions : Record {
   @Field var startMinute: Int = 540
   @Field var endMinute: Int = 1020
   @Field var enabled: Boolean = true
+  @Field var breakMinutes: Int = 0
 }
 
 class HabitsBlockerModule : Module() {
@@ -50,7 +52,10 @@ class HabitsBlockerModule : Module() {
     // Data crosses to JavaScript as JSON text and is typed on the other side.
     Function("getState") {
       val store = Store(context)
-      val active = store.active?.let { Store.toJson(it).put("remainingMs", SessionManager.remaining(context, it)) }
+      val active = store.active?.let {
+        Store.toJson(it).put("remainingMs", SessionManager.remaining(context, it))
+          .put("breakLeftMs", SessionManager.breakLeft(context, it))
+      }
       org.json.JSONObject()
         .put("active", active ?: org.json.JSONObject.NULL)
         .put("schedules", JSONArray(store.schedules.map { Store.toJson(it) }))
@@ -59,10 +64,13 @@ class HabitsBlockerModule : Module() {
           org.json.JSONObject()
             .put("packageName", it.pkg).put("label", Apps.label(context, it.pkg)).put("icon", Apps.icon(context, it.pkg))
             .put("opensPerDay", it.opensPerDay).put("minutesPerOpen", it.minutesPerOpen)
+            .put("dailyMinutes", it.dailyMinutes)
             .put("opensToday", day.opens).put("brokenToday", day.broken)
         }))
         .put("account", store.account ?: org.json.JSONObject.NULL)
         .put("goalMinutes", store.goalMinutes)
+        .put("goalExcluded", JSONArray(store.goalExcluded.toList()))
+        .put("reminders", store.reminders)
         .put("nudgeMinutes", store.nudgeMinutes)
         .put("lastError", store.lastError ?: org.json.JSONObject.NULL)
         .toString()
@@ -73,10 +81,18 @@ class HabitsBlockerModule : Module() {
       check(Permissions.hasUsage(context)) { "Usage access is off." }
       check(android.provider.Settings.canDrawOverlays(context)) { "Display over other apps is off." }
       SessionManager.start(
-        context, o.name, BlockMode.from(o.mode), o.packages.toSet(), o.beast, (o.minutes * 60_000).toLong()
+        context, o.name, BlockMode.from(o.mode), o.packages.toSet(), o.beast, (o.minutes * 60_000).toLong(),
+        breakMs = o.breakMinutes * 60_000L
       )
       Unit
     }
+    AsyncFunction("addWidget") { HabitsWidget.offer(context) }
+    AsyncFunction("startBreak") { SessionManager.startBreak(context) }
+    AsyncFunction("endBreak") { SessionManager.endBreak(context) }
+    AsyncFunction("importSessions") { account: String, json: String ->
+      SessionManager.importSessions(context, account, JSONArray(json))
+    }
+
     AsyncFunction("setAccount") { id: String? -> SessionManager.setAccount(context, id) }
     AsyncFunction("deleteSessions") { account: String -> SessionManager.deleteSessions(context, account) }
 
@@ -90,7 +106,7 @@ class HabitsBlockerModule : Module() {
       require(o.days.all { it in 1..7 }) { "Days must be 1 to 7." }
       val s = Schedule(
         o.id ?: UUID.randomUUID().toString(), o.name, BlockMode.from(o.mode), o.packages.toSet(), o.beast,
-        o.days.toSet(), o.startMinute, o.endMinute, o.enabled
+        o.days.toSet(), o.startMinute, o.endMinute, o.enabled, o.breakMinutes.coerceIn(0, 60)
       )
       val store = Store(context)
       val others = store.schedules
@@ -111,19 +127,29 @@ class HabitsBlockerModule : Module() {
       val store = Store(context)
       if (store.goalMinutes == 0) store.goalSince = DayLog.today()
       store.goalMinutes = minutes
+      SessionManager.reconcile(context)
+    }
+    AsyncFunction("setGoalExcluded") { packages: List<String> ->
+      DayLog.update(context)
+      Store(context).goalExcluded = packages.toSet()
+    }
+    AsyncFunction("setReminders") { on: Boolean ->
+      Store(context).reminders = on
+      SessionManager.reconcile(context)
     }
     AsyncFunction("setNudge") { minutes: Int ->
       require(minutes in 0..240) { "Choose up to 4 hours." }
       Store(context).nudgeMinutes = minutes
       SessionManager.syncService(context)
     }
-    AsyncFunction("saveLimits") { packages: List<String>, opens: Int, minutes: Int ->
+    AsyncFunction("saveLimits") { packages: List<String>, opens: Int, minutes: Int, daily: Int ->
+      require(daily in 0..720) { "Choose up to 12 hours a day." }
       require(opens in 1..50 && minutes in 1..120) { "Choose 1 to 50 opens of 1 to 120 minutes." }
       DayLog.update(context)
       val store = Store(context)
       val old = store.limits.associateBy { it.pkg }
       store.limits = store.limits.filter { it.pkg !in packages } +
-        packages.map { Limit(it, opens, minutes, old[it]?.since ?: DayLog.today()) }
+        packages.map { Limit(it, opens, minutes, old[it]?.since ?: DayLog.today(), daily) }
       SessionManager.syncService(context)
     }
     AsyncFunction("deleteLimit") { pkg: String ->

@@ -38,7 +38,12 @@ class BlockOverlay(private val context: Context) {
 
   fun showGate(limit: Limit, left: Int, onOpen: () -> Unit) = show("gate ${limit.pkg} $left") {
     val app = Apps.label(context, limit.pkg)
-    if (left > 0) {
+    if (limit.dailyMinutes > 0) {
+      page(
+        limit.pkg, "No $app time left today", "You have used your ${limit.dailyMinutes} minutes. Going on breaks today's limit.",
+        Action("Break my limit", onOpen)
+      )
+    } else if (left > 0) {
       val opens = if (left == 1) "This is your last open today." else "You have $left opens left today."
       page(limit.pkg, "Open $app?", opens, Action("Open for ${limit.minutesPerOpen} min", onOpen))
     } else {
@@ -51,7 +56,7 @@ class BlockOverlay(private val context: Context) {
 
   /** Leaves the app for real, so nothing keeps playing behind the page. */
   fun showTimeUp(limit: Limit, left: Int) {
-    val body = when (left) {
+    val body = if (limit.dailyMinutes > 0) "That was your ${limit.dailyMinutes} minutes for today." else when (left) {
       0 -> "That was your last open today."
       1 -> "You have 1 open left today."
       else -> "You have $left opens left today."

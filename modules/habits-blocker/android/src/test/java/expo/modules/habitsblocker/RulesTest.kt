@@ -119,6 +119,51 @@ class RulesTest {
     assertFalse(earns(BlockMode.ALL_EXCEPT, "used"))
   }
 
+  @Test fun aBreakRunsOnceAndEndsWithItsTimeOrARestart() {
+    val s = session().copy(breakMs = 5 * min)
+    assertEquals(0, s.breakLeft(99 * min, 1)); assertEquals(0, s.breakTaken(99 * min, 1))
+    val on = s.copy(breakAt = 10 * min, breakBoot = 1)
+    assertEquals(3 * min, on.breakLeft(12 * min, 1)); assertEquals(2 * min, on.breakTaken(12 * min, 1))
+    assertEquals(0, on.breakLeft(15 * min, 1)); assertEquals(5 * min, on.breakTaken(40 * min, 1))
+    assertEquals(0, on.breakLeft(min, 2))
+  }
+
+  @Test fun aDailyLimitCountsMinutesNotOpens() {
+    val limit = Limit("a", 5, 5, "2026-12-27", dailyMinutes = 30)
+    assertTrue(LimitRules.isOpen(limit, LimitDay(), 0, 30 * min - 1))
+    assertFalse(LimitRules.isOpen(limit, LimitDay(), 0, 30 * min))
+    val broken = LimitRules.open(limit, LimitDay(), 0)
+    assertTrue(broken.broken); assertTrue(LimitRules.isOpen(limit, broken, 0, 90 * min))
+  }
+
+  @Test fun dailyUseReadsTheLogOncePerVisit() {
+    val use = DailyUse()
+    var reads = 0
+    fun used(inFront: Boolean, day: String, now: Long) = use.used("a", inFront, day, now) { reads += 1; 10 * min }
+    assertEquals(10 * min, used(true, "d1", 0)); assertEquals(12 * min, used(true, "d1", 2 * min))
+    assertEquals(1, reads)
+    used(false, "d1", 3 * min); used(true, "d1", 4 * min); assertEquals(2, reads)
+    used(true, "d2", 5 * min); assertEquals(3, reads)
+  }
+
+  @Test fun excludedAppsDoNotCountTowardTheGoal() {
+    val r = DayRules.record("d", 90 * min, 60, emptyList(), countedMs = 50 * min)
+    assertEquals(true, r.met); assertEquals(90 * min, r.usageMs)
+  }
+
+  /** The same cases as progress.test.ts, so the widget and the app agree. */
+  @Test fun streaksMatchTheApp() {
+    fun run(marks: String) = DayRules.streak(marks.map { if (it == '+') true else if (it == '-') false else null })
+    assertEquals(1, run("++-+")); assertEquals(3, run("++?+")); assertEquals(7, run("+++++++"))
+    assertEquals(8, run("+++++++-+")); assertEquals(0, run("+++++++--"))
+  }
+
+  @Test fun theEveningReminderOnlySpeaksWhenThereIsTimeLeft() {
+    assertEquals("1 h 10 min of screen time left today", ReminderText.goal(110 * min, 180, 4)?.first)
+    assertTrue(ReminderText.goal(110 * min, 180, 4)!!.second.contains("5 days"))
+    assertNull(ReminderText.goal(180 * min, 180, 4)); assertNull(ReminderText.goal(0, 0, 0))
+  }
+
   @Test fun leavingAnAppEndsItsOpen() {
     val v = VisitTracker()
     assertEquals(LimitStep.NONE, v.update("a", inFront = true, isOpen = true, now = 0))

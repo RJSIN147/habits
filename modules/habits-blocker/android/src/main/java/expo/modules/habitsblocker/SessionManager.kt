@@ -23,16 +23,18 @@ object SessionManager {
   @Synchronized
   fun start(
     c: Context, name: String, mode: BlockMode, packages: Set<String>, beast: Boolean,
-    durationMs: Long, scheduleId: String? = null
+    durationMs: Long, scheduleId: String? = null, breakMs: Long = 0
   ): Session {
     val store = Store(c)
     check(store.active == null) { "A session is already running." }
     require(durationMs in 60_000..24 * 60 * 60_000L) { "A session must last between 1 minute and 24 hours." }
+    // A late start can leave less time than planned, so the break shrinks to fit.
+    val pause = breakMs.coerceIn(0, durationMs / 3)
     val now = System.currentTimeMillis()
     val s = Session(
       UUID.randomUUID().toString(), name, mode, packages, beast,
       now, now + durationMs, SystemClock.elapsedRealtime(), bootCount(c), scheduleId,
-      account = store.account
+      account = store.account, breakMs = pause
     )
     store.active = s
     syncService(c)
@@ -40,7 +42,7 @@ object SessionManager {
     // Reading a week of usage takes a moment, so blocking starts first.
     val scored = s.copy(earnsXp = earnsXp(c, mode, packages))
     store.active = scored
-    onChange?.invoke()
+    changed(c)
     return scored
   }
 
@@ -48,22 +50,55 @@ object SessionManager {
   @Synchronized
   fun setAccount(c: Context, id: String?) {
     val store = Store(c)
-    val changed = store.account != id
+    val switched = store.account != id
     store.account = id
     val claimed = id != null && store.claimHistory(id)
-    if (changed || claimed) onChange?.invoke()
+    if (switched || claimed) changed(c)
+  }
+
+  @Synchronized
+  fun importSessions(c: Context, account: String, sessions: org.json.JSONArray) {
+    if (Store(c).importHistory(account, sessions)) changed(c)
   }
 
   @Synchronized
   fun deleteSessions(c: Context, account: String) {
     Store(c).deleteHistory(account)
-    onChange?.invoke()
+    changed(c)
   }
 
   fun earnsXp(c: Context, mode: BlockMode, packages: Set<String>): Boolean {
     if (!Permissions.hasUsage(c)) return false
     val now = System.currentTimeMillis()
     return XpRules.earns(Apps.usage(c, now - 7 * 24 * 60 * 60_000L, now), mode, packages, Apps.essential(c))
+  }
+
+  /** Tells the screens and the widget that something is different. */
+  private fun changed(c: Context) {
+    HabitsWidget.update(c)
+    onChange?.invoke()
+  }
+
+  fun breakLeft(c: Context, s: Session): Long = s.breakLeft(SystemClock.elapsedRealtime(), bootCount(c))
+
+  @Synchronized
+  fun startBreak(c: Context) {
+    val store = Store(c)
+    val s = checkNotNull(store.active) { "No session is running." }
+    check(s.breakMs > 0 && s.breakAt == 0L) { "This session has no break left." }
+    store.active = s.copy(breakAt = SystemClock.elapsedRealtime(), breakBoot = bootCount(c))
+    syncService(c)
+    changed(c)
+  }
+
+  @Synchronized
+  fun endBreak(c: Context) {
+    val store = Store(c)
+    val s = store.active ?: return
+    if (breakLeft(c, s) <= 0) return
+    store.active = s.copy(breakMs = s.breakTaken(SystemClock.elapsedRealtime(), bootCount(c)))
+    syncService(c)
+    changed(c)
   }
 
   @Synchronized
@@ -79,11 +114,12 @@ object SessionManager {
   private fun finish(c: Context, s: Session, completed: Boolean) {
     val store = Store(c)
     val planned = s.endsAt - s.startedAt
-    val focused = if (completed) planned else (planned - remaining(c, s)).coerceAtLeast(0)
+    val rested = s.breakTaken(SystemClock.elapsedRealtime(), bootCount(c))
+    val focused = ((if (completed) planned else planned - remaining(c, s)) - rested).coerceAtLeast(0)
     store.addHistory(s, minOf(System.currentTimeMillis(), s.endsAt), completed, focused)
     store.active = null
     syncService(c)
-    onChange?.invoke()
+    changed(c)
   }
 
   /** Brings the real state in line with the clock. Called on launch, boot, alarms and time changes. */
@@ -100,12 +136,13 @@ object SessionManager {
       }
       if (due != null) {
         val (s, window) = due
-        start(c, s.name, s.mode, s.packages, s.beast, minOf(window.end - now, 24 * 60 * 60_000L), s.id)
+        start(c, s.name, s.mode, s.packages, s.beast, minOf(window.end - now, 24 * 60 * 60_000L), s.id, s.breakMinutes * 60_000L)
         return
       }
     }
     syncService(c)
     setAlarms(c)
+    HabitsWidget.update(c)
   }
 
   /** Starts, refreshes or stops the watcher to match what there is to watch. */
@@ -135,6 +172,14 @@ object SessionManager {
     setAlarm(c, 2, store.active?.let { now + remaining(c, it) })
     // Just after midnight, to record the day that ended.
     setAlarm(c, 4, DayLog.startOfDay(1) + 5 * 60_000L)
+    val soon = now + Reminders.AHEAD_MS
+    setAlarm(c, 5, if (!store.reminders) null
+      else store.schedules.mapNotNull { ScheduleMath.nextStart(it, soon) }.minOrNull()?.let { it - Reminders.AHEAD_MS },
+      Reminders.SCHEDULE)
+    val evening = DayLog.startOfDay(0) + Reminders.EVENING_MS
+    setAlarm(c, 6, if (!store.reminders || store.goalMinutes == 0) null
+      else if (evening > now) evening else DayLog.startOfDay(1) + Reminders.EVENING_MS,
+      Reminders.GOAL)
   }
 
   /** Brings the service back soon if the system or a battery saver removed it mid-session. */
@@ -142,10 +187,10 @@ object SessionManager {
     if (Store(c).needsService()) setAlarm(c, 3, System.currentTimeMillis() + 2_000)
   }
 
-  private fun setAlarm(c: Context, code: Int, at: Long?) {
+  private fun setAlarm(c: Context, code: Int, at: Long?, action: String = "expo.modules.habitsblocker.RECONCILE") {
     val alarms = c.getSystemService(AlarmManager::class.java)
     val pending = PendingIntent.getBroadcast(
-      c, code, Intent(c, ReconcileReceiver::class.java).setAction("expo.modules.habitsblocker.RECONCILE"),
+      c, code, Intent(c, ReconcileReceiver::class.java).setAction(action),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     when {

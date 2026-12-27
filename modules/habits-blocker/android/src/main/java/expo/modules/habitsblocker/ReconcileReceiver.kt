@@ -15,6 +15,8 @@ class ReconcileReceiver : BroadcastReceiver() {
     Thread {
       try {
         DayLog.update(app)
+        Reminders.show(app, intent.action)
+        HabitsWidget.update(app)
       } catch (e: RuntimeException) {
         Log.e("HabitsBlocker", "Could not record the day", e)
       } finally {

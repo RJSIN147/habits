@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/habits_widget"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/habits_widget_background"
+  android:gravity="center_vertical"
+  android:orientation="vertical"
+  android:padding="16dp">
+
+  <TextView
+    android:id="@+id/habits_widget_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:text="@string/habits_widget_streak"
+    android:textColor="#A9B8AF"
+    android:textSize="14sp" />
+
+  <TextView
+    android:id="@+id/habits_widget_streak"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:text="@string/habits_widget_days"
+    android:textColor="#F5F0E3"
+    android:textSize="30sp" />
+
+  <Chronometer
+    android:id="@+id/habits_widget_timer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fontFamily="sans-serif-medium"
+    android:maxLines="1"
+    android:textColor="#FFB169"
+    android:textSize="30sp"
+    android:visibility="gone" />
+
+  <TextView
+    android:id="@+id/habits_widget_detail"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="2"
+    android:text="@string/habits_widget_hint"
+    android:textColor="#A9B8AF"
+    android:textSize="14sp" />
+</LinearLayout>

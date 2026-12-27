@@ -8,9 +8,11 @@ export type SessionOptions = {
   packages: string[];
   beast: boolean;
   minutes: number;
+  /** One break of this length. At most a third of the session. */
+  breakMinutes: number;
 };
 
-export type Session = Omit<SessionOptions, 'minutes'> & {
+export type Session = Omit<SessionOptions, 'minutes' | 'breakMinutes'> & {
   id: string;
   startedAt: number;
   endsAt: number;
@@ -19,9 +21,13 @@ export type Session = Omit<SessionOptions, 'minutes'> & {
   earnsXp?: boolean;
   /** Who was signed in when it started. Null means nobody. */
   account?: string | null;
+  /** The break allowed, or how long it lasted if it was ended early. */
+  breakMs?: number;
+  /** 0 until the break is taken. */
+  breakAt?: number;
 };
 
-export type ActiveSession = Session & { remainingMs: number };
+export type ActiveSession = Session & { remainingMs: number; breakLeftMs: number };
 
 export type FinishedSession = Session & { endedAt: number; completed: boolean; focusedMs: number };
 
@@ -42,7 +48,11 @@ export type BlockerState = {
   account: string | null;
   /** 0 means no goal. */
   goalMinutes: number;
-  /** 0 means reminders are off. */
+  /** Apps whose time does not count toward the goal. */
+  goalExcluded: string[];
+  /** Notifications before schedules start and in the evening. */
+  reminders: boolean;
+  /** 0 means scroll reminders are off. */
   nudgeMinutes: number;
   lastError: string | null;
 };
@@ -50,6 +60,8 @@ export type BlockerState = {
 export type AppLimit = InstalledApp & {
   opensPerDay: number;
   minutesPerOpen: number;
+  /** Above 0, the limit is total minutes a day and opens are not counted. */
+  dailyMinutes: number;
   opensToday: number;
   brokenToday: boolean;
 };

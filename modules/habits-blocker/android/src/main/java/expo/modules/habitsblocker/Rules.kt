@@ -28,8 +28,20 @@ data class Session(
   val scheduleId: String? = null,
   val earnsXp: Boolean = false,
   /** Who was signed in when it started, or null. Later sign-ins never change it. */
-  val account: String? = null
+  val account: String? = null,
+  /** The one break allowed, chosen before starting. 0 means none. Shortened if it is ended early. */
+  val breakMs: Long = 0,
+  /** Monotonic clock when the break began, or 0 if it has not been taken. */
+  val breakAt: Long = 0,
+  val breakBoot: Int = 0
 ) {
+  /** Time left on a break that is under way. A restart ends it. */
+  fun breakLeft(elapsedNow: Long, currentBoot: Int): Long =
+    if (breakAt == 0L || currentBoot != breakBoot) 0 else (breakAt + breakMs - elapsedNow).coerceIn(0, breakMs)
+
+  fun breakTaken(elapsedNow: Long, currentBoot: Int): Long =
+    if (breakAt == 0L) 0 else breakMs - breakLeft(elapsedNow, currentBoot)
+
   fun remaining(wallNow: Long, elapsedNow: Long, currentBoot: Int): Long {
     val left = if (currentBoot == bootCount && elapsedNow >= startedElapsed) {
       (endsAt - startedAt) - (elapsedNow - startedElapsed)
@@ -51,7 +63,8 @@ data class Schedule(
   val days: Set<Int>,
   val startMinute: Int,
   val endMinute: Int,
-  val enabled: Boolean
+  val enabled: Boolean,
+  val breakMinutes: Int = 0
 )
 
 data class Window(val start: Long, val end: Long)
@@ -171,7 +184,11 @@ object UsageMath {
 }
 
 /** A cap on how often an app may be opened each day, and for how long each time. */
-data class Limit(val pkg: String, val opensPerDay: Int, val minutesPerOpen: Int, val since: String)
+data class Limit(
+  val pkg: String, val opensPerDay: Int, val minutesPerOpen: Int, val since: String,
+  /** Above 0, the limit is total minutes a day and opens are not counted. */
+  val dailyMinutes: Int = 0
+)
 
 data class LimitDay(val opens: Int = 0, val openUntil: Long = 0, val broken: Boolean = false)
 
@@ -218,17 +235,46 @@ class VisitTracker {
 }
 
 object LimitRules {
-  fun isOpen(limit: Limit, day: LimitDay, now: Long): Boolean =
+  fun isOpen(limit: Limit, day: LimitDay, now: Long, usedMs: Long = 0): Boolean =
+    if (limit.dailyMinutes > 0) day.broken || usedMs < limit.dailyMinutes * 60_000L
     // The second check stops a clock set backwards from stretching an open.
-    now < day.openUntil && day.openUntil - now <= limit.minutesPerOpen * 60_000L
+    else now < day.openUntil && day.openUntil - now <= limit.minutesPerOpen * 60_000L
 
   fun opensLeft(limit: Limit, day: LimitDay): Int = (limit.opensPerDay - day.opens).coerceAtLeast(0)
 
-  fun open(limit: Limit, day: LimitDay, now: Long): LimitDay = LimitDay(
-    opens = day.opens + 1,
-    openUntil = now + limit.minutesPerOpen * 60_000L,
-    broken = day.broken || opensLeft(limit, day) == 0
-  )
+  fun open(limit: Limit, day: LimitDay, now: Long): LimitDay =
+    // A daily limit only asks once its time is used up, so going on always breaks it.
+    if (limit.dailyMinutes > 0) day.copy(broken = true)
+    else LimitDay(
+      opens = day.opens + 1,
+      openUntil = now + limit.minutesPerOpen * 60_000L,
+      broken = day.broken || opensLeft(limit, day) == 0
+    )
+}
+
+/** Today's use of an app that is open, without rereading Android's log on every check. */
+class DailyUse {
+  private var day = ""
+  private val base = HashMap<String, Long>()
+  private val since = HashMap<String, Long>()
+
+  /** [read] gives the use so far today and runs once per visit. */
+  fun used(pkg: String, inFront: Boolean, today: String, now: Long, read: () -> Long): Long {
+    if (today != day) reset()
+    day = today
+    if (!inFront) {
+      base.remove(pkg)
+      since.remove(pkg)
+      return 0
+    }
+    val before = base.getOrPut(pkg, read)
+    return before + (now - since.getOrPut(pkg) { now }).coerceAtLeast(0)
+  }
+
+  fun reset() {
+    base.clear()
+    since.clear()
+  }
 }
 
 /** One finished day. [met] is null when there was no goal or no usage data. */
@@ -238,11 +284,43 @@ data class DayRecord(
 )
 
 object DayRules {
-  fun record(date: String, usageMs: Long, goalMinutes: Int, limitsBroken: List<Boolean>) = DayRecord(
+  /** [countedMs] leaves out apps the person excluded from their goal. */
+  fun record(
+    date: String, usageMs: Long, goalMinutes: Int, limitsBroken: List<Boolean>, countedMs: Long = usageMs
+  ) = DayRecord(
     date, usageMs, goalMinutes,
     // No usage at all means the permission was off, not a perfect day.
-    met = if (goalMinutes > 0 && usageMs > 0) usageMs <= goalMinutes * 60_000L else null,
+    met = if (goalMinutes > 0 && usageMs > 0) countedMs <= goalMinutes * 60_000L else null,
     limitsKept = limitsBroken.count { !it },
     limitsBroken = limitsBroken.count { it }
   )
+
+  /** The current streak, for the widget and reminders. Must match streaks() in src/utils/progress.ts. */
+  fun streak(met: List<Boolean?>): Int {
+    var streak = 0
+    var freezes = 0
+    for (day in met.filterNotNull()) {
+      when {
+        day -> {
+          streak += 1
+          if (streak % 7 == 0) freezes = minOf(2, freezes + 1)
+        }
+        freezes > 0 -> freezes -= 1
+        else -> streak = 0
+      }
+    }
+    return streak
+  }
+}
+
+object ReminderText {
+  /** The evening reminder, or null when there is nothing kind or useful to say. */
+  fun goal(usedMs: Long, goalMinutes: Int, streak: Int): Pair<String, String>? {
+    val left = goalMinutes - usedMs / 60_000
+    if (goalMinutes <= 0 || left <= 0) return null
+    val time = if (left < 60) "$left min" else if (left % 60 == 0L) "${left / 60} h" else "${left / 60} h ${left % 60} min"
+    val body = if (streak > 0) "Finish the day under your goal to make it ${streak + 1} days in a row."
+    else "Finish the day under your goal to start a streak."
+    return "$time of screen time left today" to body
+  }
 }
