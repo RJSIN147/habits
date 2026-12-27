@@ -1,9 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
-import { Card, Meter, Row, TabPage, Text } from '@/components/ui';
+import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
+import { Button, Card, Meter, Row, TabPage, Text } from '@/components/ui';
 import { WeekChart, type DayBar } from '@/components/week-chart';
 import { Space } from '@/constants/theme';
 import { useBlocker, useProgress, useTodayUsage } from '@/hooks/use-blocker';
+import { exportData } from '@/utils/export';
 import { duration } from '@/utils/format';
 import { dateKey, RULES } from '@/utils/progress';
 
@@ -106,6 +108,20 @@ export function ProgressScreen() {
           ))}
         </Card>
       )}
+      <Button
+        kind="quiet"
+        label="Add home screen widget"
+        onPress={() =>
+          blocker.addWidget().then((shown) => {
+            if (!shown) Alert.alert('Add it from your home screen', 'Hold an empty spot on your home screen, tap Widgets, then find Habits.');
+          })
+        }
+      />
+      <Button
+        kind="quiet"
+        label="Export my data"
+        onPress={() => exportData().catch((e) => Alert.alert('Could not export', e instanceof Error ? e.message : String(e)))}
+      />
     </TabPage>
   );
 }
