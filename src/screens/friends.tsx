@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -28,48 +29,25 @@ export function Friends() {
 }
 
 function SignIn() {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const run = async (work: () => Promise<{ error: { message: string } | null }>, then?: () => void) => {
+  const open = async () => {
     setBusy(true);
     setError(null);
     try {
-      const result = await work();
-      if (result.error) setError(friendly(result.error.message));
-      else then?.();
+      const { data, error: problem } = await server.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: SIGN_IN_LINK, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+      });
+      if (problem) throw problem;
+      // Google returns to the sign-in screen, which finishes the job.
+      await openAuthSessionAsync(data.url, SIGN_IN_LINK);
     } catch (e) {
       setError(friendly(message(e)));
     } finally {
       setBusy(false);
     }
   };
-  const address = email.trim();
-  const send = () =>
-    run(
-      () => server.auth.signInWithOtp({ email: address, options: { emailRedirectTo: SIGN_IN_LINK } }),
-      () => setSentTo(address)
-    );
-
-  if (sentTo) {
-    return (
-      <Card>
-        <Text kind="heading">Check your email</Text>
-        <Text muted>{`We sent a message to ${sentTo}. Enter the code from it, or open its link on this phone.`}</Text>
-        <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={10} />
-        {error && <Text accessibilityLiveRegion="polite">{error}</Text>}
-        <Button
-          label="Sign in"
-          disabled={busy || code.trim().length < 6}
-          onPress={() => run(() => server.auth.verifyOtp({ email: sentTo, token: code.trim(), type: 'email' }))}
-        />
-        <Button kind="quiet" label="Use a different email" onPress={() => { setSentTo(null); setCode(''); setError(null); }} />
-      </Card>
-    );
-  }
   return (
     <Card>
       <Text kind="heading">Do this with friends</Text>
@@ -77,9 +55,8 @@ function SignIn() {
         Compare weekly XP in private groups and on the leaderboard. Others see your username and XP. Your apps and
         screen time stay on this phone.
       </Text>
-      <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       {error && <Text accessibilityLiveRegion="polite">{error}</Text>}
-      <Button label={busy ? 'Sending…' : 'Email me a code'} disabled={busy || !/^\S+@\S+\.\S+$/.test(address)} onPress={send} />
+      <Button label={busy ? 'Opening Google…' : 'Continue with Google'} disabled={busy} onPress={open} />
     </Card>
   );
 }

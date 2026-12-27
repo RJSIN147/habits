@@ -6,7 +6,7 @@ import { Button, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { friendly, server } from '@/utils/server';
 
-/** Where the link in a sign-in email lands. */
+/** Where Google returns after someone signs in. */
 export function SignInLink() {
   const { code } = useLocalSearchParams<{ code?: string }>();
   const [problem, setProblem] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function SignInLink() {
       (e) => setProblem(friendly(String(e)))
     );
   }, [code]);
-  const text = code ? problem : 'That link did not work. Ask for a new one.';
+  const text = code ? problem : 'Sign-in did not finish. Go back and try again.';
   return (
     <View style={styles.page}>
       <Text>{text ?? 'Signing you in…'}</Text>

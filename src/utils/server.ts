@@ -10,7 +10,7 @@ export const SIGN_IN_LINK = 'habits://sign-in';
 export const server = createClient(SERVER_URL, SERVER_KEY, {
   auth: {
     storage: Storage,
-    // With PKCE, a sign-in link only works on the phone that asked for it.
+    // With PKCE, a sign-in can only be finished on the phone that began it.
     flowType: 'pkce',
     detectSessionInUrl: false,
   },
@@ -29,9 +29,9 @@ export async function call<T = void>(name: string, args?: Record<string, unknown
 export function friendly(message: string): string {
   if (/network|fetch/i.test(message)) return 'Could not reach the server. Check your connection and try again.';
   if (/schema cache|does not exist/i.test(message)) return 'The server has not been set up yet.';
-  if (/not authorized/i.test(message)) return 'The server cannot email that address yet.';
-  if (/rate limit|security purposes/i.test(message)) return 'Too many emails were requested. Wait a while and try again.';
-  if (/expired|invalid/i.test(message)) return 'That code or link did not work. Ask for a new one.';
+  if (/provider is not enabled/i.test(message)) return 'Google sign-in is not set up on this server yet.';
+  if (/rate limit|security purposes/i.test(message)) return 'Too many tries. Wait a while and try again.';
+  if (/expired|invalid|code verifier/i.test(message)) return 'Sign-in did not finish. Go back and try again.';
   return message;
 }
 
