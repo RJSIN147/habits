@@ -33,6 +33,6 @@ export function BreakPicker({
 
 const styles = StyleSheet.create({
   group: { gap: Space.sm },
-  title: { fontWeight: '600' },
+  title: { fontWeight: '700' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
 });

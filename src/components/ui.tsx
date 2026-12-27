@@ -1,13 +1,20 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type TextInputProps, type TextProps, type ViewProps } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, type ReactNode } from 'react';
+import {
+  Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, View,
+  type SwitchProps, type TextInputProps, type TextProps, type ViewProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Radius, Space } from '@/constants/theme';
+import { Biscuit, type Mood } from '@/components/biscuit';
+import { Brights, FONT, INK, Radius, Space, type Bright } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { holdStatusBar } from '@/utils/status-bar';
 
 const type = StyleSheet.create({
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.6 },
-  heading: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  title: { fontSize: 36, lineHeight: 40, fontWeight: '900', letterSpacing: -0.6 },
+  heading: { fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2 },
   body: { fontSize: 16, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 20 },
 });
@@ -15,22 +22,57 @@ const type = StyleSheet.create({
 export function Text({
   kind = 'body',
   muted,
+  color,
   style,
   ...rest
-}: TextProps & { kind?: keyof typeof type; muted?: boolean }) {
+}: TextProps & { kind?: keyof typeof type; muted?: boolean; color?: string }) {
   const theme = useTheme();
-  return <RNText {...rest} style={[type[kind], { color: muted ? theme.textMuted : theme.text }, style]} />;
+  return (
+    <RNText {...rest} style={[styles.font, type[kind], { color: color ?? (muted ? theme.textMuted : theme.text) }, style]} />
+  );
 }
 
-/** A tab page. It paints its own background and keeps content clear of the status bar. */
-export function TabPage({ title, children }: { title: string; children: ReactNode }) {
+/** Matches the clock and battery icons to a bright page while that page is in front. */
+export function useBrightBar(bright: Bright) {
+  useFocusEffect(useCallback(() => holdStatusBar(Brights[bright].bar), [bright]));
+}
+
+/** A tab page: a bright header with Biscuit sitting in it, then the content. */
+export function TabPage({
+  title,
+  line,
+  bright,
+  mood,
+  action,
+  children,
+}: {
+  title: string;
+  /** What Biscuit has to say about this page. */
+  line: string;
+  bright: Bright;
+  mood: Mood;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { fill, soft, ink } = Brights[bright];
+  useBrightBar(bright);
   return (
-    <View style={[styles.tabPage, { backgroundColor: theme.background, paddingTop: insets.top }]}>
-      <ScrollView contentContainerStyle={styles.tabContent}>
-        <Text kind="title">{title}</Text>
-        {children}
+    <View style={[styles.tabPage, { backgroundColor: theme.background }]}>
+      {/* Keeps the status bar bright once the header has scrolled away. */}
+      <View style={{ height: insets.top, backgroundColor: fill, zIndex: 1 }} />
+      <ScrollView contentContainerStyle={styles.tabScroll}>
+        <View style={[styles.header, { backgroundColor: fill }]}>
+          <View style={[styles.blob, { backgroundColor: soft }]} />
+          <View style={styles.headerText}>
+            <Text kind="title" color={ink} accessibilityRole="header">{title}</Text>
+            <Text color={ink} style={styles.line}>{line}</Text>
+          </View>
+          <Biscuit mood={mood} size={124} style={styles.headerBiscuit} />
+          {action}
+        </View>
+        <View style={styles.tabContent}>{children}</View>
       </ScrollView>
     </View>
   );
@@ -41,31 +83,50 @@ export function Card({ style, ...rest }: ViewProps) {
   return <View {...rest} style={[styles.card, { backgroundColor: theme.surface }, style]} />;
 }
 
+const FILLS = {
+  primary: { fill: '#3A4BF0', edge: '#2430AE', ink: '#FFFFFF' },
+  go: { fill: '#D8322C', edge: '#97201B', ink: '#FFFFFF' },
+  sun: { fill: '#FFCB2E', edge: '#D69A00', ink: INK },
+  ink: { fill: INK, edge: '#07031C', ink: '#FFFFFF' },
+} as const;
+
+/** A thick button that sinks when pressed. `plain` is text only. */
 export function Button({
   label,
   onPress,
   kind = 'primary',
   disabled,
+  color,
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'quiet' | 'danger';
+  kind?: keyof typeof FILLS | 'quiet' | 'danger' | 'plain';
   disabled?: boolean;
+  /** Text color, for plain buttons on a bright page. */
+  color?: string;
 }) {
   const theme = useTheme();
-  const fill = kind === 'primary' ? theme.accent : theme.surfaceStrong;
-  const ink = kind === 'primary' ? theme.onAccent : kind === 'danger' ? theme.danger : theme.text;
+  const quiet = { fill: theme.surfaceStrong, edge: theme.background === '#120D2E' ? '#241C50' : '#C9C5E8', ink: theme.text };
+  const look =
+    kind === 'plain' ? { fill: 'transparent', edge: 'transparent', ink: theme.text }
+    : kind === 'quiet' ? quiet
+    : kind === 'danger' ? { ...quiet, ink: theme.danger }
+    : FILLS[kind];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
+      onPressIn={() => void Haptics.selectionAsync().catch(() => {})}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: fill, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        styles.edge,
+        { backgroundColor: look.edge, opacity: disabled ? 0.45 : 1 },
+        pressed && (kind === 'plain' ? styles.faded : styles.sunk),
       ]}>
-      <RNText style={[styles.buttonText, { color: ink }]}>{label}</RNText>
+      <View style={[styles.button, { backgroundColor: look.fill }]}>
+        <Text color={color ?? look.ink} style={styles.buttonText}>{label}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -75,11 +136,14 @@ export function Chip({
   selected,
   onPress,
   accessibilityLabel,
+  share,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  /** Splits the row evenly instead of fitting the label. */
+  share?: boolean;
 }) {
   const theme = useTheme();
   return (
@@ -87,11 +151,28 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? theme.accent : theme.surfaceStrong }]}>
-      <RNText style={[styles.chipText, { color: selected ? theme.onAccent : theme.text }]}>{label}</RNText>
+      onPress={() => {
+        Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.chip,
+        share && styles.share,
+        { backgroundColor: selected ? theme.accent : theme.surfaceStrong, transform: [{ scale: pressed ? 0.94 : 1 }] },
+      ]}>
+      <Text color={selected ? theme.onAccent : theme.text} style={styles.chipText}>{label}</Text>
     </Pressable>
   );
+}
+
+export function Toggle(props: SwitchProps) {
+  return <Switch {...props} thumbColor="#FFFFFF" trackColor={{ true: '#12A57E', false: '#8E88B8' }} />;
+}
+
+/** The word on the right of a row that opens something. */
+export function RowLink({ children }: { children: string }) {
+  const theme = useTheme();
+  return <Text color={theme.accent} style={styles.rowLink}>{children}</Text>;
 }
 
 /** A label and supporting line with a control or value on the right. */
@@ -134,7 +215,7 @@ export function Field({ label, ...rest }: TextInputProps & { label: string }) {
       <TextInput
         accessibilityLabel={label}
         {...rest}
-        style={[styles.input, { backgroundColor: theme.surfaceStrong, color: theme.text }]}
+        style={[styles.font, styles.input, { backgroundColor: theme.surfaceStrong, color: theme.text }]}
       />
     </View>
   );
@@ -170,7 +251,7 @@ export function Stepper({
   );
 }
 
-export function Meter({ value, label }: { value: number; label: string }) {
+export function Meter({ value, label, track, fill }: { value: number; label: string; track?: string; fill?: string }) {
   const theme = useTheme();
   const part = Math.min(1, Math.max(0, value));
   return (
@@ -179,8 +260,8 @@ export function Meter({ value, label }: { value: number; label: string }) {
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}
-      style={[styles.meter, { backgroundColor: theme.surfaceStrong }]}>
-      <View style={[styles.meterFill, { backgroundColor: theme.highlight, width: `${part * 100}%` }]} />
+      style={[styles.meter, { backgroundColor: track ?? theme.surfaceStrong }]}>
+      <View style={[styles.meterFill, { backgroundColor: fill ?? theme.highlight, width: `${part * 100}%` }]} />
     </View>
   );
 }
@@ -190,20 +271,40 @@ const styles = StyleSheet.create({
   input: { minHeight: 52, borderRadius: Radius.md, paddingHorizontal: Space.md, fontSize: 16 },
   stepper: { gap: Space.sm },
   stepperControls: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  stepperValue: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  meter: { height: 10, borderRadius: Radius.full, overflow: 'hidden' },
+  stepperValue: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  meter: { height: 14, borderRadius: Radius.full, overflow: 'hidden' },
   meterFill: { height: '100%', borderRadius: Radius.full },
+  font: { fontFamily: FONT },
   tabPage: { flex: 1 },
-  tabContent: { padding: Space.md, paddingTop: Space.lg, paddingBottom: 120, gap: Space.md },
+  tabScroll: { paddingBottom: 120 },
+  tabContent: { padding: Space.md, paddingTop: Space.lg, gap: Space.md },
+  header: {
+    minHeight: 148,
+    paddingLeft: Space.lg,
+    paddingTop: Space.md,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    borderBottomLeftRadius: 36,
+    borderBottomRightRadius: 36,
+    overflow: 'hidden',
+  },
+  blob: { position: 'absolute', width: 240, height: 240, borderRadius: 120, right: -50, top: -10 },
+  headerText: { flex: 1, gap: Space.xs, paddingBottom: Space.lg },
+  line: { fontWeight: '500' },
+  headerBiscuit: { marginRight: Space.md, marginBottom: -30 },
   card: { borderRadius: Radius.lg, padding: Space.lg, gap: Space.md },
+  edge: { borderRadius: Radius.md, paddingBottom: 5 },
+  sunk: { paddingBottom: 1, marginTop: 4 },
+  faded: { opacity: 0.6 },
   button: {
-    minHeight: 56,
+    minHeight: 54,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Space.lg,
+    paddingVertical: Space.sm,
   },
-  buttonText: { fontSize: 17, fontWeight: '600' },
+  buttonText: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
   chip: {
     minHeight: 48,
     minWidth: 48,
@@ -212,8 +313,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontSize: 15, fontWeight: '600' },
+  share: { flex: 1, minWidth: 0, paddingHorizontal: 0 },
+  chipText: { fontSize: 15, fontWeight: '700' },
+  rowLink: { fontWeight: '700' },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  rowText: { flex: 1 },
-  rowTitle: { fontWeight: '600' },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontWeight: '700' },
 });

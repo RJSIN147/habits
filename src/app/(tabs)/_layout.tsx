@@ -1,5 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { FONT, INK } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function TabsLayout() {
@@ -7,8 +8,12 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={theme.surface}
-      indicatorColor={theme.surfaceStrong}
-      labelStyle={{ selected: { color: theme.text } }}>
+      indicatorColor="#FFCB2E"
+      iconColor={{ default: theme.textMuted, selected: INK }}
+      labelStyle={{
+        default: { color: theme.textMuted, fontFamily: FONT, fontWeight: '700' },
+        selected: { color: theme.text, fontFamily: FONT, fontWeight: '700' },
+      }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Focus</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="timer" />

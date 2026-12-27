@@ -1,14 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { blocker, getBlockerState } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { AppPicker } from '@/components/app-picker';
+import { Dialog } from '@/components/dialog';
 import { Button, Card, Chip, Stepper, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { duration } from '@/utils/format';
 
-const failed = (e: unknown) => Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+const failed = (e: unknown) => Dialog.alert('Could not save', e instanceof Error ? e.message : String(e));
 
 /** Edits one app's limit, or picks apps first when opened without one. */
 export function EditLimit() {

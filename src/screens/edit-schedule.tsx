@@ -1,13 +1,14 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Schedule } from '../../modules/habits-blocker/src/HabitsBlocker.types';
 import { blocker, getBlockerState } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { AppPickerModal } from '@/components/app-picker';
 import { BreakPicker } from '@/components/break-picker';
-import { Button, Card, Chip, Row, Text } from '@/components/ui';
+import { Dialog } from '@/components/dialog';
+import { Button, Card, Chip, Row, RowLink, Text, Toggle } from '@/components/ui';
 import { Radius, Space } from '@/constants/theme';
 import { useEarnsXp } from '@/hooks/use-blocker';
 import { useTheme } from '@/hooks/use-theme';
@@ -64,11 +65,11 @@ export function EditSchedule() {
     : draft.mode === 'chosen' && count === 0 ? 'Choose at least one app.'
     : null;
 
-  const failed = (e: unknown) => Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+  const failed = (e: unknown) => Dialog.alert('Could not save', e instanceof Error ? e.message : String(e));
   const save = () =>
     blocker.saveSchedule({ ...draft, name: draft.name.trim() || 'Focus' }).then(() => router.back(), failed);
   const remove = () =>
-    Alert.alert('Delete this schedule?', 'A session that is already running will carry on.', [
+    Dialog.alert('Delete this schedule?', 'A session that is already running will carry on.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => blocker.deleteSchedule(draft.id!).then(() => router.back(), failed) },
     ]);
@@ -93,6 +94,7 @@ export function EditSchedule() {
             return (
               <Chip
                 key={day}
+                share
                 label={short}
                 accessibilityLabel={name}
                 selected={on}
@@ -113,13 +115,13 @@ export function EditSchedule() {
         <Row
           title={draft.mode === 'chosen' ? 'Apps to pause' : 'Apps to keep open'}
           detail={count === 0 && draft.mode === 'allExcept' ? 'Everything is paused' : `${count} chosen`}
-          right={<Text style={styles.link}>Change</Text>}
+          right={<RowLink>Change</RowLink>}
           onPress={() => setPicking(true)}
         />
         <Row
           title="Locked"
           detail="You can't end it early. Earns 1.5x XP."
-          right={<Switch accessibilityLabel="Locked" value={draft.beast} onValueChange={(beast) => set({ beast })} />}
+          right={<Toggle accessibilityLabel="Locked" value={draft.beast} onValueChange={(beast) => set({ beast })} />}
         />
         <BreakPicker sessionMinutes={length} value={draft.breakMinutes} onChange={(breakMinutes) => set({ breakMinutes })} />
       </Card>
@@ -140,7 +142,6 @@ export function EditSchedule() {
 const styles = StyleSheet.create({
   page: { padding: Space.md, paddingBottom: 64, gap: Space.md },
   input: { minHeight: 52, borderRadius: Radius.md, paddingHorizontal: Space.md, fontSize: 16 },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  time: { fontWeight: '600', fontVariant: ['tabular-nums'] },
-  link: { fontWeight: '600', textDecorationLine: 'underline' },
+  days: { flexDirection: 'row', gap: 6 },
+  time: { fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

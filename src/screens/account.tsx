@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
-import { Button, Card, Field, Row, Text } from '@/components/ui';
+import { Dialog } from '@/components/dialog';
+import { Button, Card, Field, Row, Text, Toggle } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { useAccount, type Profile } from '@/hooks/use-account';
 import { call, server } from '@/utils/server';
 
-const failed = (e: unknown) => Alert.alert('That did not work', e instanceof Error ? e.message : String(e));
+const failed = (e: unknown) => Dialog.alert('That did not work', e instanceof Error ? e.message : String(e));
 
 export function AccountScreen() {
   const { account, reload } = useAccount();
@@ -32,7 +33,7 @@ function Manage({ userId, profile, email, reload }: { userId: string; profile: P
     else router.back();
   };
   const remove = () =>
-    Alert.alert('Delete your account?', 'This removes your username, groups, sessions and XP for good. Screen time, your goal and your limits stay on this phone.', [
+    Dialog.alert('Delete your account?', 'This removes your username, groups, sessions and XP for good. Screen time, your goal and your limits stay on this phone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete account', style: 'destructive', onPress: () => call('delete_account').then(() => blocker.deleteSessions(userId)).then(signOut).catch(failed) },
     ]);
@@ -51,7 +52,7 @@ function Manage({ userId, profile, email, reload }: { userId: string; profile: P
           title="Show me on the leaderboard"
           detail="Your groups can always see you."
           right={
-            <Switch
+            <Toggle
               accessibilityLabel="Show me on the leaderboard"
               value={profile.on_leaderboard}
               onValueChange={(visible) => call('set_leaderboard_visibility', { visible }).then(reload, failed)}

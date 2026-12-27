@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { blocker, getBlockerState } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { AppPickerModal } from '@/components/app-picker';
-import { Button, Card, Chip, Row, Stepper, Text } from '@/components/ui';
+import { Dialog } from '@/components/dialog';
+import { Button, Card, Chip, Row, RowLink, Stepper, Toggle } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { duration } from '@/utils/format';
 
@@ -28,7 +29,7 @@ export function Goal() {
       await blocker.setReminders(remind);
       router.back();
     } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+      Dialog.alert('Could not save', e instanceof Error ? e.message : String(e));
     }
   };
   return (
@@ -37,7 +38,7 @@ export function Goal() {
         <Row
           title="Daily goal"
           detail="Finish the day under it to grow your streak."
-          right={<Switch accessibilityLabel="Daily goal" value={on} onValueChange={setOn} />}
+          right={<Toggle accessibilityLabel="Daily goal" value={on} onValueChange={setOn} />}
         />
         {on && (
           <Stepper label="Screen time under" value={goal} min={15} max={960} step={15} format={(m) => duration(m * 60_000)} onChange={setGoal} />
@@ -46,7 +47,7 @@ export function Goal() {
           <Row
             title="Apps that do not count"
             detail={excluded.length === 0 ? 'Every app counts' : `${excluded.length} left out, such as maps or music`}
-            right={<Text style={styles.link}>Change</Text>}
+            right={<RowLink>Change</RowLink>}
             onPress={() => setPicking(true)}
           />
         )}
@@ -55,13 +56,13 @@ export function Goal() {
         <Row
           title="Reminders"
           detail="Ten minutes before a schedule starts, and at 8 PM if you are still under your goal."
-          right={<Switch accessibilityLabel="Reminders" value={remind} onValueChange={setRemind} />}
+          right={<Toggle accessibilityLabel="Reminders" value={remind} onValueChange={setRemind} />}
         />
         {!allowed && (remind || nudge > 0) && (
           <Row
             title="Notifications are off"
             detail="Reminders need them."
-            right={<Text style={styles.link}>Allow</Text>}
+            right={<RowLink>Allow</RowLink>}
             onPress={() => blocker.openPermission('notifications')}
           />
         )}
@@ -70,7 +71,7 @@ export function Goal() {
         <Row
           title="Scroll reminders"
           detail="A gentle notification after a long stretch in one app."
-          right={<Switch accessibilityLabel="Scroll reminders" value={nudge > 0} onValueChange={(v) => setNudge(v ? 30 : 0)} />}
+          right={<Toggle accessibilityLabel="Scroll reminders" value={nudge > 0} onValueChange={(v) => setNudge(v ? 30 : 0)} />}
         />
         {nudge > 0 && (
           <View style={styles.wrap}>
@@ -95,5 +96,4 @@ export function Goal() {
 const styles = StyleSheet.create({
   page: { padding: Space.md, gap: Space.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  link: { fontWeight: '600', textDecorationLine: 'underline' },
 });

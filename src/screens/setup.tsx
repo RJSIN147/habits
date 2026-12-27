@@ -63,5 +63,5 @@ export function Setup() {
 
 const styles = StyleSheet.create({
   page: { padding: Space.md, paddingBottom: 64, gap: Space.md },
-  on: { fontWeight: '600' },
+  on: { fontWeight: '700' },
 });

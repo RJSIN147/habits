@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
-import { Button, Card, Row, TabPage, Text } from '@/components/ui';
+import { Dialog } from '@/components/dialog';
+import { Button, Card, Row, TabPage, Text, Toggle } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { useBlocker, useTodayUsage } from '@/hooks/use-blocker';
 import { clock, dayList, duration } from '@/utils/format';
@@ -19,7 +20,11 @@ export function Plan() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => refresh(), []));
   return (
-    <TabPage title="Plan">
+    <TabPage
+      title="Plan"
+      line={schedules.some((x) => x.enabled) ? 'I will start these for you.' : 'Tell me when. I will do the rest.'}
+      bright="mint"
+      mood="rest">
       <Text kind="heading">Schedules</Text>
       {schedules.length === 0 && (
         <Text muted>Pick hours to protect. Habits starts the session for you, even when it is closed.</Text>
@@ -31,11 +36,11 @@ export function Plan() {
             detail={`${clock(s.startMinute)} to ${clock(s.endMinute)}\n${dayList(s.days)}${s.beast ? '\nLocked' : ''}`}
             onPress={() => router.push({ pathname: '/schedule/[id]', params: { id: s.id } })}
             right={
-              <Switch
+              <Toggle
                 accessibilityLabel={`${s.name} schedule`}
                 value={s.enabled}
                 onValueChange={(enabled) =>
-                  blocker.saveSchedule({ ...s, enabled }).then(refresh, (e) => Alert.alert('Could not save', String(e)))
+                  blocker.saveSchedule({ ...s, enabled }).then(refresh, (e) => Dialog.alert('Could not save', String(e)))
                 }
               />
             }
@@ -65,7 +70,7 @@ export function Plan() {
                     : `${l.opensPerDay} ${l.opensPerDay === 1 ? 'open' : 'opens'} a day, ${l.minutesPerOpen} min each`}
                 </Text>
               </View>
-              <Text kind="small" muted>
+              <Text kind="small" muted style={styles.left}>
                 {l.brokenToday ? 'Limit broken' : l.dailyMinutes > 0 ? `${timeLeft(l)} left` : `${Math.max(0, l.opensPerDay - l.opensToday)} left`}
               </Text>
             </Pressable>
@@ -82,5 +87,6 @@ const styles = StyleSheet.create({
   limit: { flexDirection: 'row', alignItems: 'center', gap: Space.md, minHeight: 52 },
   icon: { width: 40, height: 40 },
   fill: { flex: 1 },
-  name: { fontWeight: '600' },
+  name: { fontWeight: '700' },
+  left: { fontWeight: '700' },
 });

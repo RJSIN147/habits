@@ -113,3 +113,17 @@ export function computeProgress(sessions: SessionInput[], days: DayRecord[], now
     ],
   };
 }
+
+/** What finishing one session added, for the celebration page. */
+export function rewardFor<S extends SessionInput & { id: string }>(sessions: S[], days: DayRecord[], id: string, now: number) {
+  const after = computeProgress(sessions, days, now);
+  const before = computeProgress(sessions.filter((s) => s.id !== id), days, now);
+  const had = new Set(before.badges.filter((b) => b.value >= b.target).map((b) => b.id));
+  return {
+    before,
+    after,
+    xp: after.xp - before.xp,
+    levelUp: after.level > before.level,
+    badges: after.badges.filter((b) => b.value >= b.target && !had.has(b.id)),
+  };
+}

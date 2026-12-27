@@ -1,11 +1,12 @@
-import { Alert, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
-import { Button, Card, Meter, Row, TabPage, Text } from '@/components/ui';
+import { Badge } from '@/components/badge';
+import { Icon, type IconName } from '@/components/icon';
+import { Card, Meter, Row, TabPage, Text } from '@/components/ui';
 import { WeekChart, type DayBar } from '@/components/week-chart';
-import { Space } from '@/constants/theme';
+import { INK, Radius, Space } from '@/constants/theme';
 import { useBlocker, useProgress, useTodayUsage } from '@/hooks/use-blocker';
-import { exportData } from '@/utils/export';
 import { duration } from '@/utils/format';
 import { dateKey, RULES } from '@/utils/progress';
 
@@ -13,7 +14,13 @@ export function ProgressScreen() {
   const { permissions, goalMinutes, account } = useBlocker();
   const data = useProgress();
   const usage = useTodayUsage(permissions.usage);
-  if (!data) return <TabPage title="Progress"><Text muted>Adding up your days…</Text></TabPage>;
+  if (!data) {
+    return (
+      <TabPage title="Progress" line="Adding up your days…" bright="orange" mood="ready" action={<SettingsLink />}>
+        {null}
+      </TabPage>
+    );
+  }
 
   const { days, sessions, progress } = data;
   const byDate = new Map(days.map((d) => [d.date, d]));
@@ -31,19 +38,28 @@ export function ProgressScreen() {
     };
   });
   const yesterday = byDate.get(week[5].key);
+  const slipped = yesterday?.met === false;
   const recent = sessions.slice(-5).reverse();
 
   return (
-    <TabPage title="Progress">
+    <TabPage
+      title="Progress"
+      line={
+        slipped ? 'Yesterday got away. Today is new.'
+        : progress.streak > 1 ? `${progress.streak} days in a row. Look at you!`
+        : 'Every quiet minute counts.'
+      }
+      bright="orange"
+      mood={slipped ? 'sad' : progress.streak > 1 ? 'done' : 'ready'}
+      action={<SettingsLink />}>
+      <View style={styles.pair}>
+        <Stat icon="local_fire_department" color="#FF8A3D" value={String(progress.streak)} label="day streak" />
+        <Stat icon="bolt" color="#FFCB2E" value={String(progress.level)} label="level" />
+      </View>
       <Card>
-        <View style={styles.pair}>
-          <Stat value={String(progress.streak)} label="day streak" />
-          <Stat value={String(progress.level)} label="level" />
-        </View>
+        <Text kind="heading">{`${RULES.xpPerLevel - progress.xpIntoLevel} XP to level ${progress.level + 1}`}</Text>
         <Meter value={progress.xpIntoLevel / RULES.xpPerLevel} label="Progress to the next level" />
-        <Text kind="small" muted>
-          {`${progress.xp} XP. ${RULES.xpPerLevel - progress.xpIntoLevel} more to level ${progress.level + 1}.`}
-        </Text>
+        <Text kind="small" muted>{`${progress.xp} XP so far.`}</Text>
         {!account && (
           <Text kind="small" muted>You are signed out. Sessions you do now will not count toward an account later.</Text>
         )}
@@ -82,17 +98,9 @@ export function ProgressScreen() {
 
       <Card>
         <Text kind="heading">Badges</Text>
-        {progress.badges.map((b) => {
-          const earned = b.value >= b.target;
-          return (
-            <Row
-              key={b.id}
-              title={b.title}
-              detail={b.detail}
-              right={<Text muted={!earned} style={styles.number}>{earned ? '✓ Earned' : `${b.value} of ${b.target}`}</Text>}
-            />
-          );
-        })}
+        <View style={styles.badges}>
+          {progress.badges.map((b) => <Badge key={b.id} badge={b} />)}
+        </View>
       </Card>
 
       {recent.length > 0 && (
@@ -108,37 +116,44 @@ export function ProgressScreen() {
           ))}
         </Card>
       )}
-      <Button
-        kind="quiet"
-        label="Add home screen widget"
-        onPress={() =>
-          blocker.addWidget().then((shown) => {
-            if (!shown) Alert.alert('Add it from your home screen', 'Hold an empty spot on your home screen, tap Widgets, then find Habits.');
-          })
-        }
-      />
-      <Button
-        kind="quiet"
-        label="Export my data"
-        onPress={() => exportData().catch((e) => Alert.alert('Could not export', e instanceof Error ? e.message : String(e)))}
-      />
     </TabPage>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ icon, color, value, label }: { icon: IconName; color: string; value: string; label: string }) {
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={styles.big}>{value}</Text>
-      <Text muted>{label}</Text>
-    </View>
+    <Card style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <View style={[styles.statIcon, { backgroundColor: color }]}>
+        <Icon name={icon} color={INK} size={26} />
+      </View>
+      <View style={styles.statText}>
+        <Text style={styles.big}>{value}</Text>
+        <Text kind="small" muted>{label}</Text>
+      </View>
+    </Card>
+  );
+}
+
+function SettingsLink() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Settings"
+      onPress={() => router.push('/settings')}
+      style={({ pressed }) => [styles.gear, { opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name="settings" color="#FFFFFF" size={24} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: Space.md },
-  stat: { flex: 1 },
-  big: { fontSize: 52, lineHeight: 58, fontWeight: '700', letterSpacing: -1.5 },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: Space.md },
+  statIcon: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  statText: { flexShrink: 1 },
+  big: { fontSize: 36, lineHeight: 40, fontWeight: '900', letterSpacing: -1 },
   quest: { gap: Space.xs },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Space.sm, marginHorizontal: -Space.sm },
   number: { fontVariant: ['tabular-nums'] },
+  gear: { position: 'absolute', top: Space.xs, right: Space.md, width: 48, height: 48, borderRadius: 24, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,14 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet } from 'react-native';
+import { ScrollView, Share, StyleSheet } from 'react-native';
 
 import { GroupPlay } from '@/components/group-play';
 import { Ranking } from '@/components/ranking';
+import { Dialog } from '@/components/dialog';
 import { Button, Card, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { call, type Group, type Rank } from '@/utils/server';
 
-const failed = (e: unknown) => Alert.alert('That did not work', e instanceof Error ? e.message : String(e));
+const failed = (e: unknown) => Dialog.alert('That did not work', e instanceof Error ? e.message : String(e));
 
 export function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,7 +42,7 @@ export function GroupScreen() {
   }
   const { group, ranks } = data;
   const leave = () =>
-    Alert.alert(`Leave ${group.name}?`, group.is_owner ? 'If other people are in the group, one of them becomes the owner. If not, the group is deleted.' : undefined, [
+    Dialog.alert(`Leave ${group.name}?`, group.is_owner ? 'If other people are in the group, one of them becomes the owner. If not, the group is deleted.' : undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: () => call('leave_group', { target: id }).then(() => router.back(), failed) },
     ]);
@@ -73,7 +74,7 @@ export function GroupScreen() {
         <Button
           kind="quiet"
           label="Report group name"
-          onPress={() => call('report_group', { target: id }).then(() => Alert.alert('Thanks, we got your report.'), failed)}
+          onPress={() => call('report_group', { target: id }).then(() => Dialog.alert('Thanks, we got your report.'), failed)}
         />
       )}
       <Button kind="danger" label="Leave group" onPress={leave} />

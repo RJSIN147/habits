@@ -1,8 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { blocker, getBlockerState } from '../../modules/habits-blocker/src/HabitsBlockerModule';
+import { Dialog } from '@/components/dialog';
 import { Button, Card, Chip, Meter, Row, Stepper, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { useRemaining } from '@/hooks/use-blocker';
@@ -25,7 +26,7 @@ type Challenge = {
 };
 
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const failed = (e: unknown) => Alert.alert('That did not work', text(e));
+const failed = (e: unknown) => Dialog.alert('That did not work', text(e));
 const STATUS = { in: 'Focusing', left: 'Left early', finished: 'Finished' } as const;
 const REFRESH_MS = 10_000;
 
@@ -94,7 +95,7 @@ function Together({ groupId, session, readAt, reload }: {
 
   const run = async (work: () => Promise<void>) => {
     const problem = obstacle();
-    if (problem) return Alert.alert('Not yet', problem);
+    if (problem) return Dialog.alert('Not yet', problem);
     setBusy(true);
     try {
       await work();
@@ -166,7 +167,7 @@ function Challenges({ groupId, challenges, reload }: { groupId: string; challeng
       reload();
     }, failed);
   const remove = (c: Challenge) =>
-    Alert.alert('Remove this challenge?', 'It goes away for everyone in the group.', [
+    Dialog.alert('Remove this challenge?', 'It goes away for everyone in the group.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => call('delete_challenge', { target: c.id }).then(reload, failed) },
     ]);

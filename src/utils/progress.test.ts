@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { computeProgress, dateKey, sessionXp, streaks, weekStart } from './progress.ts';
+import { computeProgress, dateKey, rewardFor, sessionXp, streaks, weekStart } from './progress.ts';
 
 const at = (d: number, h = 12) => new Date(2026, 11, d, h).getTime();
 const session = (d: number, minutes: number, extra = {}) => ({
@@ -53,4 +53,16 @@ test('goals and limits earn no XP, and quests count this week only', () => {
   assert.equal(p.xpIntoLevel, 10);
   assert.deepEqual(p.quests.map((q) => q.value), [1, 30, 1]);
   assert.equal(p.badges.find((b) => b.id === 'first')?.value, 1);
+});
+
+test('the celebration counts only what the latest session added', () => {
+  const list = [
+    ...Array.from({ length: 4 }, (_, i) => ({ id: String(i), ...session(i + 1, 120) })),
+    { id: 'last', ...session(5, 30, { beast: true }) },
+  ];
+  const reward = rewardFor(list, [], 'last', at(5));
+  assert.equal(reward.xp, 45);
+  assert.equal(reward.levelUp, true);
+  assert.deepEqual(reward.badges.map((b) => b.id), ['locked']);
+  assert.deepEqual(rewardFor(list, [], '0', at(5)).badges, []);
 });

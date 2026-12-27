@@ -1,10 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { Ranking } from '@/components/ranking';
-import { Button, Card, Field, Row, TabPage, Text } from '@/components/ui';
+import { Button, Card, Field, Row, RowLink, TabPage, Text } from '@/components/ui';
 import { useAccount } from '@/hooks/use-account';
 import { call, friendly, server, SIGN_IN_LINK, syncSessions, type Group, type Rank } from '@/utils/server';
 
@@ -13,7 +12,11 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function Friends() {
   const { account, reload } = useAccount();
   return (
-    <TabPage title="Friends">
+    <TabPage
+      title="Friends"
+      line={account.status === 'ready' ? 'Quiet phones, loud bragging.' : 'Focus is better with company.'}
+      bright="blue"
+      mood="ready">
       {account.status === 'loading' && <Text muted>Loading…</Text>}
       {account.status === 'error' && (
         <Card>
@@ -124,7 +127,7 @@ function Community({ userId, username }: { userId: string; username: string }) {
               key={g.id}
               title={g.name}
               detail={g.members === 1 ? 'Just you so far' : `${g.members} people`}
-              right={<Text style={styles.link}>Open</Text>}
+              right={<RowLink>Open</RowLink>}
               onPress={() => router.push({ pathname: '/group/[id]', params: { id: g.id } })}
             />
           ))}
@@ -146,10 +149,8 @@ function Community({ userId, username }: { userId: string; username: string }) {
         </Card>
       )}
       <Card>
-        <Row title={username} detail="Username, privacy and account" right={<Text style={styles.link}>Manage</Text>} onPress={() => router.push('/account')} />
+        <Row title={username} detail="Username, privacy and account" right={<RowLink>Manage</RowLink>} onPress={() => router.push('/account')} />
       </Card>
     </>
   );
 }
-
-const styles = StyleSheet.create({ link: { fontWeight: '600', textDecorationLine: 'underline' } });

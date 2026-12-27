@@ -1,11 +1,12 @@
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Dialog } from '@/components/dialog';
 import { Text } from '@/components/ui';
 import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { call, type Rank } from '@/utils/server';
 
-const failed = (e: unknown) => Alert.alert('That did not work', e instanceof Error ? e.message : String(e));
+const failed = (e: unknown) => Dialog.alert('That did not work', e instanceof Error ? e.message : String(e));
 
 /** A weekly XP ranking. Tapping someone else offers to block or report them. */
 export function Ranking({
@@ -19,7 +20,7 @@ export function Ranking({
 }) {
   const theme = useTheme();
   const options = (row: Rank) =>
-    Alert.alert(row.username, onRemove ? 'Removing someone also changes the invite code.' : undefined, [
+    Dialog.alert(row.username, onRemove ? 'Removing someone also changes the invite code.' : undefined, [
       {
         text: 'Block',
         onPress: () => call('block_user', { target: row.user_id }).then(onChanged, failed),
@@ -29,10 +30,10 @@ export function Ranking({
         : {
             text: 'Report username',
             onPress: () =>
-              call('report_user', { target: row.user_id }).then(() => Alert.alert('Thanks, we got your report.'), failed),
+              call('report_user', { target: row.user_id }).then(() => Dialog.alert('Thanks, we got your report.'), failed),
           },
       { text: 'Cancel', style: 'cancel' },
-    ], { cancelable: true });
+    ], 'ready');
 
   return (
     <View>
@@ -56,6 +57,6 @@ export function Ranking({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 48, paddingHorizontal: Space.sm, borderRadius: Radius.md },
   place: { width: 32, fontVariant: ['tabular-nums'] },
-  name: { flex: 1, fontWeight: '600' },
+  name: { flex: 1, fontWeight: '700' },
   xp: { fontVariant: ['tabular-nums'] },
 });
