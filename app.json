@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#12261F",
+        "backgroundColor": "#FFCB2E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -21,14 +21,44 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#12261F",
+          "backgroundColor": "#FFCB2E",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160
+          "imageWidth": 200
         }
       ],
       "expo-sqlite",
       "@react-native-community/datetimepicker",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Rubik",
+                "fontDefinitions": [
+                  {
+                    "path": "./modules/habits-blocker/android/src/main/res/font/rubik_regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./modules/habits-blocker/android/src/main/res/font/rubik_medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "./modules/habits-blocker/android/src/main/res/font/rubik_bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./modules/habits-blocker/android/src/main/res/font/rubik_black.ttf",
+                    "weight": 900
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
