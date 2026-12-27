@@ -36,8 +36,17 @@ object SessionManager {
     store.active = s
     syncService(c)
     setAlarms(c)
+    // Reading a week of usage takes a moment, so blocking starts first.
+    val scored = s.copy(earnsXp = earnsXp(c, mode, packages))
+    store.active = scored
     onChange?.invoke()
-    return s
+    return scored
+  }
+
+  fun earnsXp(c: Context, mode: BlockMode, packages: Set<String>): Boolean {
+    if (!Permissions.hasUsage(c)) return false
+    val now = System.currentTimeMillis()
+    return XpRules.earns(Apps.usage(c, now - 7 * 24 * 60 * 60_000L, now), mode, packages, Apps.essential(c))
   }
 
   @Synchronized

@@ -108,6 +108,17 @@ class RulesTest {
     assertFalse(LimitRules.isOpen(limit, day, 20 * min - 60 * min))
   }
 
+  @Test fun onlyPausingAnAppYouReallyUseEarnsXp() {
+    val hour = 60 * 60_000L
+    val week = mapOf("used" to hour, "rare" to hour - 1, "phone" to 9 * hour)
+    fun earns(mode: BlockMode, vararg pkgs: String) = XpRules.earns(week, mode, pkgs.toSet(), setOf("phone"))
+    assertTrue(earns(BlockMode.CHOSEN, "used", "never"))
+    assertFalse(earns(BlockMode.CHOSEN, "rare", "never"))
+    assertFalse(earns(BlockMode.CHOSEN, "phone"))
+    assertTrue(earns(BlockMode.ALL_EXCEPT, "rare"))
+    assertFalse(earns(BlockMode.ALL_EXCEPT, "used"))
+  }
+
   @Test fun leavingAnAppEndsItsOpen() {
     val v = VisitTracker()
     assertEquals(LimitStep.NONE, v.update("a", inFront = true, isOpen = true, now = 0))

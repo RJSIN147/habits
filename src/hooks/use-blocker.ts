@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { AppUsage, DayRecord } from '../../modules/habits-blocker/src/HabitsBlocker.types';
 import { blocker, getBlockerState, getDays, getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { computeProgress } from '@/utils/progress';
-import { getSelection, subscribeSelection } from '@/utils/selection';
+import { getSelection, subscribeSelection, type Selection } from '@/utils/selection';
 
 const read = () => ({
   ...getBlockerState(),
@@ -29,6 +29,22 @@ export function useBlocker() {
 }
 
 export const useSelection = () => useSyncExternalStore(subscribeSelection, getSelection);
+
+/** Whether a session pausing these apps would earn XP. Null while checking. */
+export function useEarnsXp({ mode, packages }: Selection): boolean | null {
+  const [earns, setEarns] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => blocker.earnsXp(mode, packages).then((e) => live && setEarns(e), () => {});
+    load();
+    const app = AppState.addEventListener('change', (s) => s === 'active' && load());
+    return () => {
+      live = false;
+      app.remove();
+    };
+  }, [mode, packages]);
+  return earns;
+}
 
 export function useRemaining(remainingMs: number, readAt: number): number {
   const [now, setNow] = useState(() => performance.now());

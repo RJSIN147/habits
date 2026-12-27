@@ -35,3 +35,5 @@ export function dayList(days: number[]): string {
   if (key === '17') return 'Weekends';
   return [...days].sort((a, b) => a - b).map((d) => NAMES[d - 1]).join(', ');
 }
+
+export const NO_XP = 'This will not earn XP. To earn it, pause at least one app you used for an hour or more in the past week.';

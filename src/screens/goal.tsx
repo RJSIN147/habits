@@ -28,7 +28,7 @@ export function Goal() {
       <Card>
         <Row
           title="Daily goal"
-          detail="Finish the day under it to grow your streak and earn 50 XP."
+          detail="Finish the day under it to grow your streak."
           right={<Switch accessibilityLabel="Daily goal" value={on} onValueChange={setOn} />}
         />
         {on && (

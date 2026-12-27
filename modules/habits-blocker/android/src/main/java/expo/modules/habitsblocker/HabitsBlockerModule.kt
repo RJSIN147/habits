@@ -76,6 +76,9 @@ class HabitsBlockerModule : Module() {
       )
       Unit
     }
+    AsyncFunction("earnsXp") { mode: String, packages: List<String> ->
+      SessionManager.earnsXp(context, BlockMode.from(mode), packages.toSet())
+    }
     AsyncFunction("endSession") { SessionManager.endEarly(context) }
 
     AsyncFunction("saveSchedule") { o: ScheduleOptions ->

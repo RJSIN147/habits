@@ -9,8 +9,9 @@ import { blocker, getBlockerState } from '../../modules/habits-blocker/src/Habit
 import { AppPicker } from '@/components/app-picker';
 import { Button, Card, Chip, Row, Text } from '@/components/ui';
 import { Radius, Space } from '@/constants/theme';
+import { useEarnsXp } from '@/hooks/use-blocker';
 import { useTheme } from '@/hooks/use-theme';
-import { clock } from '@/utils/format';
+import { clock, NO_XP } from '@/utils/format';
 import { getSelection } from '@/utils/selection';
 
 const DAYS = [
@@ -43,6 +44,7 @@ export function EditSchedule() {
     () => getBlockerState().schedules.find((s) => s.id === id) ?? blank()
   );
   const [picking, setPicking] = useState(false);
+  const earnsXp = useEarnsXp(draft);
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
 
   const pickTime = (key: 'startMinute' | 'endMinute') =>
@@ -119,7 +121,7 @@ export function EditSchedule() {
           right={<Switch accessibilityLabel="Locked" value={draft.beast} onValueChange={(beast) => set({ beast })} />}
         />
       </Card>
-      {problem && <Text muted>{problem}</Text>}
+      {problem ? <Text muted>{problem}</Text> : earnsXp === false && <Text kind="small" muted>{NO_XP}</Text>}
       <Button label="Save schedule" disabled={problem !== null} onPress={save} />
       {draft.id && <Button kind="danger" label="Delete schedule" onPress={remove} />}
 

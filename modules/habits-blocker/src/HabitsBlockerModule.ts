@@ -2,6 +2,7 @@ import { NativeModule, requireNativeModule } from 'expo';
 
 import type {
   AppUsage,
+  BlockMode,
   BlockerState,
   DayRecord,
   FinishedSession,
@@ -20,6 +21,8 @@ declare class HabitsBlockerModule extends NativeModule<Events> {
   getHistory(): string;
   startSession(options: SessionOptions): Promise<void>;
   endSession(): Promise<void>;
+  /** Whether pausing these apps would earn XP: one of them must have an hour of use in the past week. */
+  earnsXp(mode: BlockMode, packages: string[]): Promise<boolean>;
   saveSchedule(schedule: Omit<Schedule, 'id'> & { id?: string }): Promise<string>;
   deleteSchedule(id: string): Promise<void>;
   setGoal(minutes: number): Promise<void>;

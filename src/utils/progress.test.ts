@@ -18,6 +18,10 @@ test('finished sessions earn a point a minute, and ended ones earn nothing', () 
   assert.equal(sessionXp([session(1, 30, { beast: true })]), 45);
 });
 
+test('a session that pauses no app you really use earns nothing', () => {
+  assert.equal(sessionXp([session(1, 25, { earnsXp: false }), session(1, 25, { earnsXp: true })]), 25);
+});
+
 test('the daily cap applies to each day separately', () => {
   assert.equal(sessionXp([session(1, 400), session(1, 400), session(2, 60)]), 540);
 });
@@ -39,14 +43,14 @@ test('weeks start on Monday, also when today is Sunday', () => {
   assert.equal(dateKey(weekStart(at(28))), '2026-12-28');
 });
 
-test('progress adds goals and limits, and quests count this week only', () => {
+test('goals and limits earn no XP, and quests count this week only', () => {
   const day = (date: string, met: boolean) => ({
     date, met, usageMs: 1, goalMinutes: 60, limitsKept: 2, limitsBroken: 0,
   });
   const p = computeProgress([session(20, 500), session(22, 30)], [day('2026-12-20', true), day('2026-12-22', true)], at(27));
-  assert.equal(p.xp, 480 + 30 + 100 + 40);
+  assert.equal(p.xp, 480 + 30);
   assert.equal(p.level, 2);
-  assert.equal(p.xpIntoLevel, 150);
+  assert.equal(p.xpIntoLevel, 10);
   assert.deepEqual(p.quests.map((q) => q.value), [1, 30, 1]);
   assert.equal(p.badges.find((b) => b.id === 'first')?.value, 1);
 });

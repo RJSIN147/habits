@@ -5,14 +5,12 @@ export const RULES = {
   xpPerMinute: 1,
   lockedBonus: 1.5,
   dailyMinuteCap: 480,
-  goalXp: 50,
-  limitXp: 10,
   xpPerLevel: 500,
   freezeEvery: 7,
   maxFreezes: 2,
 } as const;
 
-type SessionInput = Pick<FinishedSession, 'startedAt' | 'completed' | 'focusedMs' | 'beast'>;
+type SessionInput = Pick<FinishedSession, 'startedAt' | 'completed' | 'focusedMs' | 'beast' | 'earnsXp'>;
 
 export type Milestone = { id: string; title: string; detail: string; value: number; target: number };
 
@@ -62,11 +60,12 @@ export function streaks(days: Pick<DayRecord, 'date' | 'met'>[]) {
   return { streak, bestStreak, freezes };
 }
 
+/** The only source of XP. Goals build streaks, and limits are just a tool. */
 export function sessionXp(sessions: SessionInput[]): number {
   const used = new Map<string, number>();
   let xp = 0;
   for (const s of [...sessions].sort((a, b) => a.startedAt - b.startedAt)) {
-    if (!s.completed) continue;
+    if (!s.completed || s.earnsXp === false) continue;
     const key = dateKey(s.startedAt);
     const before = used.get(key) ?? 0;
     const minutes = Math.min(Math.round(s.focusedMs / 60_000), RULES.dailyMinuteCap - before);
@@ -81,9 +80,7 @@ export function computeProgress(sessions: SessionInput[], days: DayRecord[], now
   const minutesOf = (list: SessionInput[]) => Math.round(list.reduce((sum, s) => sum + s.focusedMs, 0) / 60_000);
   const focusMinutes = minutesOf(done);
   const run = streaks(days);
-  const xp =
-    sessionXp(sessions) +
-    days.reduce((sum, d) => sum + (d.met ? RULES.goalXp : 0) + d.limitsKept * RULES.limitXp, 0);
+  const xp = sessionXp(sessions);
 
   const monday = weekStart(now);
   const thisWeek = done.filter((s) => s.startedAt >= monday);

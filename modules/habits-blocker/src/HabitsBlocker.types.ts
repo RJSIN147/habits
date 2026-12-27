@@ -15,6 +15,8 @@ export type Session = Omit<SessionOptions, 'minutes'> & {
   startedAt: number;
   endsAt: number;
   scheduleId?: string;
+  /** Missing on sessions from before this rule, which keep their XP. */
+  earnsXp?: boolean;
 };
 
 export type ActiveSession = Session & { remainingMs: number };

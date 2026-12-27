@@ -25,7 +25,8 @@ data class Session(
   /** Monotonic clock at start, so changing the phone's time cannot end a session. */
   val startedElapsed: Long,
   val bootCount: Int,
-  val scheduleId: String? = null
+  val scheduleId: String? = null,
+  val earnsXp: Boolean = false
 ) {
   fun remaining(wallNow: Long, elapsedNow: Long, currentBoot: Int): Long {
     val left = if (currentBoot == bootCount && elapsedNow >= startedElapsed) {
@@ -100,6 +101,15 @@ object BlockPolicy {
       BlockMode.ALL_EXCEPT -> pkg !in packages
     }
   }
+}
+
+object XpRules {
+  /** Pausing an app nobody opens is no effort, so it earns nothing. */
+  const val REAL_USE_MS = 60 * 60_000L
+
+  /** True if at least one paused app was used for an hour or more in the past week. */
+  fun earns(weekUsage: Map<String, Long>, mode: BlockMode, packages: Set<String>, essential: Set<String>): Boolean =
+    weekUsage.any { (pkg, ms) -> ms >= REAL_USE_MS && BlockPolicy.isBlocked(pkg, mode, packages, essential) }
 }
 
 enum class AppEventKind { RESUMED, PAUSED, SCREEN_OFF, SHUTDOWN }

@@ -8,11 +8,12 @@ const session = (id: string, extra = {}) => ({
   id, startedAt: now - 3_600_000, endedAt: now - 1_800_000, completed: true, beast: false, ...extra,
 });
 
-test('only recent, finished, unsent sessions are uploaded', () => {
+test('only recent, finished, unsent sessions that earn XP are uploaded', () => {
   const list = [
     session('new'),
     session('sent'),
     session('quit', { completed: false }),
+    session('unused-app', { earnsXp: false }),
     session('old', { startedAt: now - 8 * 86_400_000 }),
   ];
   assert.deepEqual(pendingSessions(list, new Set(['sent']), now).map((s) => s.id), ['new']);

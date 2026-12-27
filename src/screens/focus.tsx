@@ -8,8 +8,8 @@ import type { ActiveSession } from '../../modules/habits-blocker/src/HabitsBlock
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
 import { Button, Card, Chip, Meter, Row, TabPage, Text } from '@/components/ui';
 import { Space } from '@/constants/theme';
-import { useBlocker, useRemaining, useSelection, useTodayUsage } from '@/hooks/use-blocker';
-import { countdown, duration } from '@/utils/format';
+import { useBlocker, useEarnsXp, useRemaining, useSelection, useTodayUsage } from '@/hooks/use-blocker';
+import { countdown, duration, NO_XP } from '@/utils/format';
 
 const LENGTHS = [5, 15, 25, 45, 60, 90, 120];
 
@@ -61,6 +61,7 @@ function Running({ session, readAt }: { session: ActiveSession; readAt: number }
   return (
     <Card>
       <Text muted>{session.beast ? 'Locked until the timer ends' : 'Your chosen apps are paused'}</Text>
+      {session.earnsXp === false && <Text kind="small" muted>This session does not earn XP.</Text>}
       <Text style={styles.timer} accessibilityLabel={`${duration(left)} left`}>{countdown(left)}</Text>
       <Meter value={done} label="Session progress" />
       {!session.beast && <Button kind="danger" label="End session" onPress={end} />}
@@ -70,6 +71,7 @@ function Running({ session, readAt }: { session: ActiveSession; readAt: number }
 
 function NewSession({ ready }: { ready: boolean }) {
   const selection = useSelection();
+  const earnsXp = useEarnsXp(selection);
   const [minutes, setMinutes] = useState(25);
   const [beast, setBeast] = useState(false);
   const count = selection.packages.length;
@@ -113,6 +115,7 @@ function NewSession({ ready }: { ready: boolean }) {
         detail="You can't end it early. Earns 1.5x XP."
         right={<Switch accessibilityLabel="Locked" value={beast} onValueChange={setBeast} />}
       />
+      {ready && !needsApps && earnsXp === false && <Text kind="small" muted>{NO_XP}</Text>}
       {!ready ? (
         <Button label="Finish setup first" onPress={() => router.push('/setup')} />
       ) : needsApps ? (

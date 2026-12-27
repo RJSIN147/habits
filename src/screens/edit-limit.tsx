@@ -36,7 +36,7 @@ export function EditLimit() {
         <Stepper label="Minutes each time" value={minutes} min={1} max={120} step={minutes >= 15 ? 5 : 1} onChange={setMinutes} />
       </Card>
       <Text muted>
-        {`That is up to ${opens * minutes} ${opens * minutes === 1 ? 'minute' : 'minutes'} a day${packages.length > 1 ? ' for each app' : ''}. Staying within it earns 10 XP.`}
+        {`That is up to ${opens * minutes} ${opens * minutes === 1 ? 'minute' : 'minutes'} a day${packages.length > 1 ? ' for each app' : ''}.`}
       </Text>
       <Text kind="small" muted>
         Every visit counts as an open. Coming back within 10 seconds is still the same visit.

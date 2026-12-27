@@ -98,7 +98,7 @@ class Store(context: Context) {
       .put("packages", JSONArray(s.packages.toList())).put("beast", s.beast)
       .put("startedAt", s.startedAt).put("endsAt", s.endsAt)
       .put("startedElapsed", s.startedElapsed).put("bootCount", s.bootCount)
-      .put("scheduleId", s.scheduleId)
+      .put("scheduleId", s.scheduleId).put("earnsXp", s.earnsXp)
 
     fun toJson(s: Schedule): JSONObject = JSONObject()
       .put("id", s.id).put("name", s.name).put("mode", s.mode.key)
@@ -113,7 +113,9 @@ class Store(context: Context) {
       o.getString("id"), o.getString("name"), BlockMode.from(o.getString("mode")),
       strings(o.getJSONArray("packages")), o.getBoolean("beast"),
       o.getLong("startedAt"), o.getLong("endsAt"), o.getLong("startedElapsed"), o.getInt("bootCount"),
-      if (o.has("scheduleId")) o.getString("scheduleId") else null
+      if (o.has("scheduleId")) o.getString("scheduleId") else null,
+      // Sessions begun before this rule existed keep their XP.
+      o.optBoolean("earnsXp", true)
     )
 
     private fun scheduleFrom(o: JSONObject) = Schedule(
