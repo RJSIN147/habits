@@ -65,6 +65,11 @@ Sessions and XP follow the account that was signed in when the session started. 
 - After a restart, blocking can take a few minutes to come back.
 - Apps inside a Secure Folder or work profile are not covered.
 
+## Biscuit
+
+The mascot is drawn in code. `scripts/draw-biscuit.py` writes every pose, the app icon and the images for the
+block page and widget. Edit the shapes there, then run `python3 scripts/draw-biscuit.py`.
+
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Rubik font has its own [open licence](assets/RUBIK-LICENSE.txt).

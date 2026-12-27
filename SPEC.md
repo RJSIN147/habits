@@ -8,7 +8,7 @@ Researched 27 Dec 2026. Goal: an open source app, for other people as well as us
 - **V1:** Android only. **V2:** iPhone.
 - **In V1:** blocking, goals, streaks, XP, reports, accounts, groups and a weekly leaderboard.
 - **Skipped for now:** subscriptions, money stakes, real rewards, partner texts.
-- **Name and look:** Habits, with its own icon and a pine, cream and apricot palette. App ID `app.habits.focus`.
+- **Name and look:** Habits, in a bold and playful style: bright pages, the Rubik font and one mascot, Biscuit the capybara, who reacts to what you do (ready, focusing, on a break, finished, opening a paused app, streak lost). App ID `app.habits.focus`.
 - **Our wording:** what this document calls Beast Mode is named **Locked** in the app.
 - **Backend:** a Supabase project, with Google sign-in. Emailed codes were dropped because they need an email service and a domain.
 
