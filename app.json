@@ -14,7 +14,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.habits.focus"
+      "package": "app.habits.focus",
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",
@@ -58,7 +59,8 @@
             ]
           }
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "typedRoutes": true,

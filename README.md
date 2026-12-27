@@ -17,6 +17,17 @@ An open source Android app that pauses distracting apps so you can spend less ti
 - **Groups, group sessions, challenges and a weekly leaderboard**, all optional
 - **Data export** as JSON, and session history that comes back when you sign in on a new phone
 
+## Install it
+
+Habits needs an Android phone. It is a test version, so expect rough edges.
+
+1. On your phone, open the [releases page](https://github.com/RJSIN147/habits/releases), pick the newest version and download the `.apk` file.
+2. Open the file. If Android asks, allow your browser to install apps. Play Protect may warn you because Habits is not from the Play Store.
+3. On a Samsung phone, Auto Blocker can stop the install. Turn it off under Settings > Security and privacy.
+4. Open Habits and follow the setup steps. If a permission is greyed out, go to Settings > Apps > Habits, tap the three dots and choose "Allow restricted settings".
+
+To update, install the newer file over the old one. Your data stays.
+
 ## How it works
 
 - `src/` holds the screens, written in React Native with Expo.
@@ -44,6 +55,12 @@ npm run lint
 npx expo-doctor
 cd android && ./gradlew :habits-blocker:testDebugUnitTest
 ```
+
+## Sign a release
+
+Release builds use the public debug key unless `HABITS_SIGNING` points to a file with `storeFile`, `storePassword`,
+`keyAlias` and `keyPassword`. Keep that file and the key out of the repo. Raise `android.versionCode` in `app.json`
+for every release.
 
 ## Run your own server
 
