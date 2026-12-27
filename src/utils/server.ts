@@ -1,0 +1,56 @@
+import { createClient } from '@supabase/supabase-js';
+import Storage from 'expo-sqlite/kv-store';
+
+import { getSessionHistory } from '../../modules/habits-blocker/src/HabitsBlockerModule';
+import { SERVER_KEY, SERVER_URL } from '@/constants/server';
+import { pendingSessions } from '@/utils/sync';
+
+export const SIGN_IN_LINK = 'habits://sign-in';
+
+export const server = createClient(SERVER_URL, SERVER_KEY, {
+  auth: {
+    storage: Storage,
+    // With PKCE, a sign-in link only works on the phone that asked for it.
+    flowType: 'pkce',
+    detectSessionInUrl: false,
+  },
+});
+
+export type Rank = { place: number; user_id: string; username: string; xp: number; is_me: boolean };
+export type Group = { id: string; name: string; invite_code: string; is_owner: boolean; members: number };
+
+/** Calls a database function and throws a readable error if it fails. */
+export async function call<T = void>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await server.rpc(name, args);
+  if (error) throw new Error(friendly(error.message));
+  return data as T;
+}
+
+export function friendly(message: string): string {
+  if (/network|fetch/i.test(message)) return 'Could not reach the server. Check your connection and try again.';
+  if (/schema cache|does not exist/i.test(message)) return 'The server has not been set up yet.';
+  if (/not authorized/i.test(message)) return 'The server cannot email that address yet.';
+  if (/rate limit|security purposes/i.test(message)) return 'Too many emails were requested. Wait a while and try again.';
+  if (/expired|invalid/i.test(message)) return 'That code or link did not work. Ask for a new one.';
+  return message;
+}
+
+const settledKey = (user: string) => `settled-sessions-${user}`;
+let syncing: Promise<void> | null = null;
+
+/** Sends finished sessions: times and whether they were Locked, never which apps were paused. */
+export function syncSessions(user: string): Promise<void> {
+  syncing ??= send(user).finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
+
+async function send(user: string) {
+  const saved = Storage.getItemSync(settledKey(user));
+  const settled = new Set<string>(saved ? JSON.parse(saved) : []);
+  const items = pendingSessions(getSessionHistory(), settled, Date.now());
+  if (items.length === 0) return;
+  const done = await call<string[]>('submit_sessions', { items });
+  Storage.setItemSync(settledKey(user), JSON.stringify([...settled, ...done].slice(-500)));
+}
