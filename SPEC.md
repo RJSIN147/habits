@@ -15,9 +15,10 @@ Researched 27 Dec 2026. Goal: an open source app, for other people as well as us
 ### Status, 27 Dec 2026
 - **Confirmed on a Samsung M35 (Android 17):** starting a session, blocking a chosen app, a schedule starting on time with the app's process gone, and a running session resuming after a restart (nearly 3 minutes after power-on).
 - **Confirmed on a phone:** app limits (every visit counts as an open, and the app closes when its time is up), sign-in, creating a group, weekly leaderboard, XP for a finished session.
-- **Built, not yet confirmed on a phone:** Locked sessions, scroll reminders, daily goal results, streaks, joining a group with a second account, blocking and reporting people, account deletion.
+- **Built, not yet confirmed on a phone:** Locked sessions, scroll reminders, daily goal results, streaks, joining a group with a second account, blocking and reporting people, account deletion, the start countdown (FR-3), breaks (FR-8), daily minutes per app (FR-13), apps left out of the goal (FR-14), schedule and goal reminders (FR-22), widget (FR-23), daily tip (FR-24), group sessions and cheers (FR-28), challenges (FR-29), data export, and history on a new phone.
 - **XP comes only from finished sessions.** The leaderboard counts session XP only, because the server cannot check goals or limits.
-- **Not built:** FR-3 countdown, FR-8 breaks, FR-10, FR-13 daily minutes per app, excluding apps from the goal (FR-14), goal and streak reminders (FR-22), widget (FR-23), tips (FR-24), group sessions (FR-28), challenges (FR-29), data export (NFR-12).
+- **Not built:** importing exported data (half of NFR-12). Sessions come back by signing in.
+- **FR-10 needs no code:** a session keeps its own copy of the app list, so changing the list never loosens a running session.
 
 
 **Scope of "clone":** match the functionality and mechanics. Use our own name, icon, mascot, wording, screen designs and reward art. Code is written from scratch, or reused from projects whose licence allows it.
@@ -143,6 +144,7 @@ BePresent's point rates, reward costs and streak-reset rules are not published. 
 | Session where no paused app had an hour of use in the past week | 0 |
 | Daily goal met | 0, it builds the streak |
 | Each intention kept | 0, or people could farm XP by limiting apps they never open |
+| Break time inside a session | 0. One break, up to a third of the session |
 | Daily session cap | 480 minutes |
 | Streak | +1 per day the goal is met, resets on a miss |
 | Streak freeze | 1 earned per 7-day streak, hold up to 2 |
