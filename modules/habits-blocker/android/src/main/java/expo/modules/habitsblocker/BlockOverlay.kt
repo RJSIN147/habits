@@ -48,7 +48,7 @@ class BlockOverlay(private val context: Context) {
       page(limit.pkg, "Open $app?", opens, Action("Open for ${limit.minutesPerOpen} min", onOpen))
     } else {
       page(
-        limit.pkg, "That was your last $app open", "Opening it again breaks today's limit.",
+        limit.pkg, "No $app opens left today", "Opening it now breaks today's limit.",
         Action("Break my limit", onOpen)
       )
     }

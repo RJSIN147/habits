@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, StyleSheet, Switch, View } from 'react-native';
+import { Alert, AppState, Modal, StyleSheet, Switch, View } from 'react-native';
 
 import type { ActiveSession } from '../../modules/habits-blocker/src/HabitsBlocker.types';
 import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
@@ -10,6 +10,7 @@ import { BreakPicker } from '@/components/break-picker';
 import { Button, Card, Chip, Meter, Row, TabPage, Text } from '@/components/ui';
 import { tipFor } from '@/constants/tips';
 import { Space } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useBlocker, useEarnsXp, useRemaining, useSelection, useTodayUsage } from '@/hooks/use-blocker';
 import { countdown, duration, NO_XP } from '@/utils/format';
 
@@ -24,7 +25,8 @@ export function Focus() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => state.refresh(), []));
   return (
-    <TabPage title={state.active ? state.active.name : 'Time for you'}>
+    // The key makes the page start from the top when a session starts or ends.
+    <TabPage key={state.active?.id ?? 'idle'} title={state.active ? state.active.name : 'Time for you'}>
       {!state.ready && (
         <Card>
           <Text kind="heading">Finish setup to block apps</Text>
@@ -91,6 +93,7 @@ function Running({ session, readAt }: { session: ActiveSession; readAt: number }
 }
 
 function NewSession({ ready }: { ready: boolean }) {
+  const theme = useTheme();
   const selection = useSelection();
   const earnsXp = useEarnsXp(selection);
   const [minutes, setMinutes] = useState(25);
@@ -131,17 +134,16 @@ function NewSession({ ready }: { ready: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counting]);
 
-  if (counting !== null) {
-    return (
-      <Card>
-        <Text muted>{`Pausing your apps for ${duration(minutes * 60_000)}`}</Text>
-        <Text style={styles.timer} accessibilityLiveRegion="assertive">{String(counting)}</Text>
-        <Button kind="quiet" label="Cancel" onPress={() => setCounting(null)} />
-      </Card>
-    );
-  }
   return (
     <Card>
+      {/* A full page, because the Start button can be scrolled far from the top. */}
+      <Modal visible={counting !== null} animationType="fade" onRequestClose={() => setCounting(null)}>
+        <View style={[styles.countdown, { backgroundColor: theme.background }]}>
+          <Text muted>{`Pausing your apps for ${duration(minutes * 60_000)}`}</Text>
+          <Text style={styles.count} accessibilityLiveRegion="assertive">{String(counting ?? '')}</Text>
+          <Button kind="quiet" label="Cancel" onPress={() => setCounting(null)} />
+        </View>
+      </Modal>
       <Text kind="heading">Start a session</Text>
       <View style={styles.wrap}>
         {LENGTHS.map((m) => (
@@ -204,6 +206,8 @@ function Today({ enabled, goalMinutes, excluded }: { enabled: boolean; goalMinut
 }
 
 const styles = StyleSheet.create({
+  countdown: { flex: 1, justifyContent: 'center', padding: Space.lg, gap: Space.lg },
+  count: { fontSize: 120, lineHeight: 132, fontWeight: '700', fontVariant: ['tabular-nums'] },
   timer: { fontSize: 64, lineHeight: 72, fontWeight: '700', letterSpacing: -2, fontVariant: ['tabular-nums'] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   link: { fontWeight: '600', textDecorationLine: 'underline' },

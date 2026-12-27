@@ -15,7 +15,8 @@ Researched 27 Dec 2026. Goal: an open source app, for other people as well as us
 ### Status, 27 Dec 2026
 - **Confirmed on a Samsung M35 (Android 17):** starting a session, blocking a chosen app, a schedule starting on time with the app's process gone, and a running session resuming after a restart (nearly 3 minutes after power-on).
 - **Confirmed on a phone:** app limits (every visit counts as an open, and the app closes when its time is up), sign-in, creating a group, weekly leaderboard, XP for a finished session.
-- **Built, not yet confirmed on a phone:** Locked sessions, scroll reminders, daily goal results, streaks, joining a group with a second account, blocking and reporting people, account deletion, the start countdown (FR-3), breaks (FR-8), daily minutes per app (FR-13), apps left out of the goal (FR-14), schedule and goal reminders (FR-22), widget (FR-23), daily tip (FR-24), group sessions and cheers (FR-28), challenges (FR-29), data export, and history on a new phone.
+- **Confirmed on a phone, 27 Dec 2026:** the start countdown (FR-3), breaks (FR-8), daily minutes per app (FR-13), schedule reminders (part of FR-22), widget (FR-23), daily tip (FR-24), and, with one account, group sessions (FR-28) and creating challenges (FR-29). Export opens the share sheet.
+- **Built, not yet confirmed on a phone:** history on a new phone, Locked sessions, scroll reminders, the 8 PM goal reminder, apps left out of the goal (FR-14), daily goal results, streaks, cheers and anything else that needs a second account, blocking and reporting people, account deletion.
 - **XP comes only from finished sessions.** The leaderboard counts session XP only, because the server cannot check goals or limits.
 - **Not built:** importing exported data (half of NFR-12). Sessions come back by signing in.
 - **FR-10 needs no code:** a session keeps its own copy of the app list, so changing the list never loosens a running session.
