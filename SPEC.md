@@ -10,13 +10,13 @@ Researched 27 Dec 2026. Goal: an open source app, for other people as well as us
 - **Skipped for now:** subscriptions, money stakes, real rewards, partner texts.
 - **Name and look:** Habits, with its own icon and a pine, cream and apricot palette. App ID `app.habits.focus`.
 - **Our wording:** what this document calls Beast Mode is named **Locked** in the app.
-- **Backend:** a Supabase project, with sign-in by emailed code or link.
+- **Backend:** a Supabase project, with Google sign-in. Emailed codes were dropped because they need an email service and a domain.
 
 ### Status, 27 Dec 2026
 - **Confirmed on a Samsung M35 (Android 17):** starting a session, blocking a chosen app, a schedule starting on time with the app's process gone, and a running session resuming after a restart (nearly 3 minutes after power-on).
 - **Confirmed on a phone:** app limits (every visit counts as an open, and the app closes when its time is up), sign-in, creating a group, weekly leaderboard, XP for a finished session.
 - **Built, not yet confirmed on a phone:** Locked sessions, scroll reminders, daily goal results, streaks, joining a group with a second account, blocking and reporting people, account deletion.
-- **Before other people can sign in:** the server needs custom SMTP. The leaderboard counts session XP only, because the server cannot check goals or limits.
+- **XP comes only from finished sessions.** The leaderboard counts session XP only, because the server cannot check goals or limits.
 - **Not built:** FR-3 countdown, FR-8 breaks, FR-10, FR-13 daily minutes per app, excluding apps from the goal (FR-14), goal and streak reminders (FR-22), widget (FR-23), tips (FR-24), group sessions (FR-28), challenges (FR-29), data export (NFR-12).
 
 
@@ -140,14 +140,15 @@ BePresent's point rates, reward costs and streak-reset rules are not published. 
 | Completed session | 1 XP per minute |
 | Beast Mode | 1.5x |
 | Session ended early | 0 |
-| Daily goal met | 50 |
-| Each intention kept | 10 |
+| Session where no paused app had an hour of use in the past week | 0 |
+| Daily goal met | 0, it builds the streak |
+| Each intention kept | 0, or people could farm XP by limiting apps they never open |
 | Daily session cap | 480 minutes |
 | Streak | +1 per day the goal is met, resets on a miss |
 | Streak freeze | 1 earned per 7-day streak, hold up to 2 |
 | Level | total XP / 500, rounded down |
 
-XP never decreases. Spendable points wait until there is something to spend them on.
+XP never decreases. The hour-of-use check runs on the phone, so app names never reach the server, and a modified app could skip it. Spendable points wait until there is something to spend them on.
 
 ## 6. Non-functional requirements
 
