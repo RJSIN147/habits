@@ -2,10 +2,16 @@ package expo.modules.habitsblocker
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.content.res.ColorStateList
 import android.os.Build
@@ -14,6 +20,7 @@ import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,7 +38,7 @@ class BlockOverlay(private val context: Context) {
     val until = DateFormat.getTimeFormat(context)
       .format(Date(System.currentTimeMillis() + SessionManager.remaining(context, session)))
     page(
-      pkg, "${Apps.label(context, pkg)} is paused", "${session.name} runs until $until.",
+      Look.STOP, "Nice try!", "${Apps.label(context, pkg)} is paused until $until.",
       if (session.beast) null else Action("Open Habits") { openHabits() }
     )
   }
@@ -40,15 +47,15 @@ class BlockOverlay(private val context: Context) {
     val app = Apps.label(context, limit.pkg)
     if (limit.dailyMinutes > 0) {
       page(
-        limit.pkg, "No $app time left today", "You have used your ${limit.dailyMinutes} minutes. Going on breaks today's limit.",
+        Look.STOP, "No $app time left today", "You have used your ${limit.dailyMinutes} minutes. Going on breaks today's limit.",
         Action("Break my limit", onOpen)
       )
     } else if (left > 0) {
       val opens = if (left == 1) "This is your last open today." else "You have $left opens left today."
-      page(limit.pkg, "Open $app?", opens, Action("Open for ${limit.minutesPerOpen} min", onOpen))
+      page(Look.ASK, "Open $app?", opens, Action("Open for ${limit.minutesPerOpen} min", onOpen))
     } else {
       page(
-        limit.pkg, "No $app opens left today", "Opening it now breaks today's limit.",
+        Look.STOP, "No $app opens left today", "Opening it now breaks today's limit.",
         Action("Break my limit", onOpen)
       )
     }
@@ -62,7 +69,7 @@ class BlockOverlay(private val context: Context) {
       else -> "You have $left opens left today."
     }
     show("$TIME_UP ${limit.pkg}") {
-      page(limit.pkg, "Time's up for ${Apps.label(context, limit.pkg)}", body, null, Action("Done") { hide() })
+      page(Look.REST, "Time's up for ${Apps.label(context, limit.pkg)}", body, null, Action("Done") { hide() })
     }
     // Android only lets us go home from the background once our page is visible.
     view?.postDelayed({ goHome() }, 200)
@@ -106,7 +113,7 @@ class BlockOverlay(private val context: Context) {
   private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
   private fun page(
-    pkg: String, title: String, body: String, second: Action?,
+    look: Look, title: String, body: String, second: Action?,
     first: Action = Action("Go to home screen") { goHome() }
   ): LinearLayout {
     val page = object : LinearLayout(context) {
@@ -120,20 +127,30 @@ class BlockOverlay(private val context: Context) {
     }
     page.orientation = LinearLayout.VERTICAL
     page.gravity = Gravity.CENTER
-    page.setBackgroundColor(PINE)
-    page.setPadding(dp(32), dp(48), dp(32), dp(48))
+    page.background = Rays(look.fill, look.ray)
+    page.setPadding(dp(28), dp(56), dp(28), dp(40))
 
-    val icon = ImageView(context)
-    runCatching { icon.setImageDrawable(context.packageManager.getApplicationIcon(pkg)) }
-    icon.alpha = 0.55f
-    icon.importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
-    page.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
+    page.addView(text(title, 38f, INK, R.font.rubik_black).apply { setLineSpacing(0f, 0.92f) }, row(top = 0))
+    page.addView(text(body, 18f, INK, R.font.rubik_medium), row(top = 10))
 
-    page.addView(text(title, 28f, CREAM, bold = true), row(top = 28))
-    page.addView(text(body, 17f, MUTED), row(top = 10))
-    page.addView(button(first.label, APRICOT, PINE, first.run), row(top = 40, height = 56))
+    // Biscuit takes whatever room the words and buttons leave.
+    val biscuit = ImageView(context)
+    biscuit.setImageResource(look.art)
+    biscuit.scaleType = ImageView.ScaleType.FIT_CENTER
+    biscuit.importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
+    page.addView(biscuit, LinearLayout.LayoutParams(dp(260), 0, 1f).apply { topMargin = dp(20); bottomMargin = dp(24) })
+    biscuit.scaleX = 0.8f
+    biscuit.scaleY = 0.8f
+    biscuit.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(OvershootInterpolator(2.4f)).start()
+
+    page.addView(button(first.label, first.run), row(top = 0, height = 60))
     if (second != null) {
-      page.addView(button(second.label, Color.TRANSPARENT, CREAM, second.run), row(top = 8, height = 56))
+      val quiet = text(second.label, 17f, INK, R.font.rubik_bold).apply {
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { second.run() }
+      }
+      page.addView(quiet, row(top = 6, height = 52))
     }
     return page
   }
@@ -147,29 +164,56 @@ class BlockOverlay(private val context: Context) {
     LinearLayout.LayoutParams.MATCH_PARENT, height?.let { dp(it) } ?: LinearLayout.LayoutParams.WRAP_CONTENT
   ).apply { topMargin = dp(top) }
 
-  private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(context).apply {
+  private fun text(value: String, size: Float, color: Int, font: Int) = TextView(context).apply {
     text = value
     textSize = size
     setTextColor(color)
     gravity = Gravity.CENTER
-    if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    typeface = if (Build.VERSION.SDK_INT >= 26) context.resources.getFont(font)
+    else Typeface.create("sans-serif-medium", Typeface.NORMAL)
   }
 
-  private fun button(label: String, fill: Int, ink: Int, onClick: () -> Unit) =
-    text(label, 17f, ink, bold = true).apply {
-      val shape = GradientDrawable().apply { setColor(fill); cornerRadius = dp(18).toFloat() }
-      val mask = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat() }
-      background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+  /** The app's thick button: a darker edge under the face. */
+  private fun button(label: String, onClick: () -> Unit) =
+    text(label, 18f, Color.WHITE, R.font.rubik_bold).apply {
+      fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(18).toFloat() }
+      val layers = LayerDrawable(arrayOf(shape(EDGE), shape(INK)))
+      layers.setLayerInset(1, 0, 0, 0, dp(5))
+      background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), layers, shape(Color.WHITE))
+      setPadding(dp(16), 0, dp(16), dp(5))
       isClickable = true
       isFocusable = true
       setOnClickListener { onClick() }
     }
 
+  private enum class Look(val art: Int, val fill: Int, val ray: Int) {
+    STOP(R.drawable.habits_biscuit_stop, 0xFFFF5A4E.toInt(), 0xFFFF7268.toInt()),
+    ASK(R.drawable.habits_biscuit_ready, 0xFFFFCB2E.toInt(), 0xFFFFD75C.toInt()),
+    REST(R.drawable.habits_biscuit_rest, 0xFF19C99A.toInt(), 0xFF3AD3AB.toInt()),
+  }
+
+  /** A sunburst behind Biscuit. */
+  private class Rays(private val fill: Int, ray: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ray }
+
+    override fun draw(canvas: Canvas) {
+      canvas.drawColor(fill)
+      val x = bounds.exactCenterX()
+      val y = bounds.height() * 0.52f
+      val far = bounds.height().toFloat()
+      val circle = RectF(x - far, y - far, x + far, y + far)
+      for (i in 0 until 12) canvas.drawArc(circle, i * 30f, 15f, true, paint)
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.OPAQUE
+  }
+
   private companion object {
     const val TIME_UP = "time-up"
-    val PINE = Color.parseColor("#12261F")
-    val CREAM = Color.parseColor("#F5F0E3")
-    val MUTED = Color.parseColor("#A9B8AF")
-    val APRICOT = Color.parseColor("#FFB169")
+    val INK = Color.parseColor("#1B1440")
+    val EDGE = Color.parseColor("#07031C")
   }
 }

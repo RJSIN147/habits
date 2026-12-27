@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="habits_widget_description">Your streak, or the time left in a session</string>
-  <string name="habits_widget_streak">Streak</string>
-  <string name="habits_widget_days">0 days</string>
-  <string name="habits_widget_hint">Tap to start a session</string>
+  <string name="habits_widget_days">Let\'s go!</string>
+  <string name="habits_widget_hint">Tap to focus</string>
 </resources>

@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
 import android.text.format.DateFormat
@@ -18,6 +19,8 @@ class HabitsWidget : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = update(context)
 
   companion object {
+    private val INK = Color.parseColor("#1B1440")
+
     /** Asks the home screen to add the widget. False if it does not support that. */
     fun offer(c: Context): Boolean {
       if (Build.VERSION.SDK_INT < 26) return false
@@ -45,20 +48,18 @@ class HabitsWidget : AppWidgetProvider() {
           R.id.habits_widget_timer, SystemClock.elapsedRealtime() + SessionManager.remaining(c, session), null, true
         )
         v.setChronometerCountDown(R.id.habits_widget_timer, true)
-        v.setTextViewText(R.id.habits_widget_title, session.name)
-        v.setTextViewText(
-          R.id.habits_widget_detail,
-          when {
-            SessionManager.breakLeft(c, session) > 0 -> "On a break"
-            session.beast -> "Locked until the timer ends"
-            else -> "Your chosen apps are paused"
-          }
-        )
+        val resting = SessionManager.breakLeft(c, session) > 0
+        v.setTextViewText(R.id.habits_widget_detail, if (resting) "On a break" else session.name)
+        if (resting) v.look(R.drawable.habits_biscuit_rest, R.drawable.habits_widget_mint, INK)
+        else v.look(R.drawable.habits_biscuit_focus, R.drawable.habits_widget_blue, Color.WHITE)
       } else {
         v.setChronometer(R.id.habits_widget_timer, SystemClock.elapsedRealtime(), null, false)
         val streak = DayLog.streak(c)
-        v.setTextViewText(R.id.habits_widget_title, "Streak")
-        v.setTextViewText(R.id.habits_widget_streak, if (streak == 1) "1 day" else "$streak days")
+        v.setTextViewText(
+          R.id.habits_widget_streak,
+          when (streak) { 0 -> "Let's go!"; 1 -> "1 day"; else -> "$streak days" }
+        )
+        v.look(R.drawable.habits_biscuit_ready, R.drawable.habits_widget_sun, INK)
         v.setTextViewText(R.id.habits_widget_detail, next(c, store))
       }
       c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
@@ -67,13 +68,21 @@ class HabitsWidget : AppWidgetProvider() {
       return v
     }
 
+    private fun RemoteViews.look(art: Int, background: Int, ink: Int) {
+      setImageViewResource(R.id.habits_widget_biscuit, art)
+      setInt(R.id.habits_widget, "setBackgroundResource", background)
+      for (id in intArrayOf(R.id.habits_widget_timer, R.id.habits_widget_streak, R.id.habits_widget_detail)) {
+        setTextColor(id, ink)
+      }
+    }
+
     private fun next(c: Context, store: Store): String {
       val now = System.currentTimeMillis()
       val (schedule, at) = store.schedules.mapNotNull { s -> ScheduleMath.nextStart(s, now)?.let { s to it } }
         .minByOrNull { it.second }
-        ?: return if (store.goalMinutes == 0) "Set a daily goal to start one" else "Tap to start a session"
+        ?: return if (store.goalMinutes == 0) "Set a daily goal" else "Tap to focus"
       val day = if (DateUtils.isToday(at)) "" else DateFormat.format("EEE ", Date(at))
-      return "Next: ${schedule.name}, $day${DateFormat.getTimeFormat(c).format(Date(at))}"
+      return "${schedule.name}, $day${DateFormat.getTimeFormat(c).format(Date(at))}"
     }
   }
 }
