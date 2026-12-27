@@ -1,0 +1,77 @@
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+
+import { blocker } from '../../modules/habits-blocker/src/HabitsBlockerModule';
+import { Button, Card, Row, TabPage, Text } from '@/components/ui';
+import { Space } from '@/constants/theme';
+import { useBlocker } from '@/hooks/use-blocker';
+import { clock, dayList } from '@/utils/format';
+
+export function Plan() {
+  const { schedules, limits, refresh } = useBlocker();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => refresh(), []));
+  return (
+    <TabPage title="Plan">
+      <Text kind="heading">Schedules</Text>
+      {schedules.length === 0 && (
+        <Text muted>Pick hours to protect. Habits starts the session for you, even when it is closed.</Text>
+      )}
+      {schedules.map((s) => (
+        <Card key={s.id}>
+          <Row
+            title={s.name}
+            detail={`${clock(s.startMinute)} to ${clock(s.endMinute)}\n${dayList(s.days)}${s.beast ? '\nLocked' : ''}`}
+            onPress={() => router.push({ pathname: '/schedule/[id]', params: { id: s.id } })}
+            right={
+              <Switch
+                accessibilityLabel={`${s.name} schedule`}
+                value={s.enabled}
+                onValueChange={(enabled) =>
+                  blocker.saveSchedule({ ...s, enabled }).then(refresh, (e) => Alert.alert('Could not save', String(e)))
+                }
+              />
+            }
+          />
+        </Card>
+      ))}
+      <Button label="Add a schedule" onPress={() => router.push({ pathname: '/schedule/[id]', params: { id: 'new' } })} />
+
+      <Text kind="heading" style={styles.section}>App limits</Text>
+      {limits.length === 0 && (
+        <Text muted>Decide how many times a day you want to open an app. Habits asks before each one.</Text>
+      )}
+      {limits.length > 0 && (
+        <Card>
+          {limits.map((l) => (
+            <Pressable
+              key={l.packageName}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/limit', params: { pkg: l.packageName } })}
+              style={styles.limit}>
+              <Image source={l.icon} style={styles.icon} />
+              <View style={styles.fill}>
+                <Text style={styles.name} numberOfLines={1}>{l.label}</Text>
+                <Text kind="small" muted>{`${l.opensPerDay} ${l.opensPerDay === 1 ? 'open' : 'opens'} a day, ${l.minutesPerOpen} min each`}</Text>
+              </View>
+              <Text kind="small" muted>
+                {l.brokenToday ? 'Limit broken' : `${Math.max(0, l.opensPerDay - l.opensToday)} left`}
+              </Text>
+            </Pressable>
+          ))}
+        </Card>
+      )}
+      <Button kind="quiet" label="Limit an app" onPress={() => router.push('/limit')} />
+    </TabPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginTop: Space.lg },
+  limit: { flexDirection: 'row', alignItems: 'center', gap: Space.md, minHeight: 52 },
+  icon: { width: 40, height: 40 },
+  fill: { flex: 1 },
+  name: { fontWeight: '600' },
+});
